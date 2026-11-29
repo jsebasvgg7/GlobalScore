@@ -1,5 +1,7 @@
 package me.globalscore.app.features.profile
 
+import me.globalscore.app.features.plus.*
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -84,6 +86,7 @@ internal fun AccountScreen(
     var revision by rememberSaveable(userId) { mutableIntStateOf(0) }
     var editOrigin by rememberSaveable(userId) { mutableStateOf(AccountPage.Main.name) }
     val menuScroll = rememberScrollState()
+    val profileStyle = rememberPlusProfileStyle(repository.plusStyles, userId, page)
     val current = AccountPage.valueOf(page)
     val centeredHeader = current != AccountPage.Main
     val open: (AccountPage) -> Unit = { destination ->
@@ -114,7 +117,7 @@ internal fun AccountScreen(
                 load = { repository.user(userId) },
                 loading = { AccountHero(null) {} },
             ) { user ->
-                AccountHero(user) { open(AccountPage.Edit) }
+                AccountHero(user, profileStyle) { open(AccountPage.Edit) }
             }
         } else {
             AccountProgressHeader(current.label, back)
@@ -332,7 +335,7 @@ private fun ProfileHeaderButton(glyph: DrawableResource, label: String, action: 
 }
 
 @Composable
-private fun AccountHero(user: JsonObject?, onEdit: () -> Unit) {
+private fun AccountHero(user: JsonObject?, plusStyle: PlusProfileStyle? = null, onEdit: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val name = user?.text("name") ?: "Usuario"
     val shape = RoundedCornerShape(10.dp)
@@ -352,7 +355,7 @@ private fun AccountHero(user: JsonObject?, onEdit: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             Box(
-                Modifier.size(76.dp).shadow(3.dp, CircleShape).clip(CircleShape)
+                Modifier.size(76.dp).plusHalo(plusStyle).shadow(3.dp, CircleShape).clip(CircleShape)
                     .background(colors.tertiary).border(2.dp, Color.White, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
@@ -364,7 +367,7 @@ private fun AccountHero(user: JsonObject?, onEdit: () -> Unit) {
             }
             if (user != null) {
                 Column(Modifier.weight(1f).padding(bottom = 2.dp)) {
-                    Text(name, color = colors.primary, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(name, color = plusNameColor(plusStyle, colors.primary), style = plusNameTextStyle(plusStyle, MaterialTheme.typography.headlineSmall), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text("temp. 26/27", color = colors.primary, style = MaterialTheme.typography.bodyMedium)
                 }
                 IconButton(onClick = onEdit) {
@@ -558,6 +561,7 @@ private fun AccountEditor(
         "Biografía", values.getValue("bio").value, Res.drawable.huge_notebook_01, !saving,
         multiline = true,
     ) { updateField("bio", it) }
+    PlusProfileCustomizer(repository.plusStyles, displayedName, currentAvatar)
     EditorLabel("Banner de perfil")
     ProfileLoad(userId, load = { repository.banners(userId) }) { banners ->
         BannerOption("Banner base", null, banner == null, !saving) { banner = null }

@@ -1,3 +1,4 @@
+import { PlusAvatar, PlusName } from '@/shared/ui/PlusProfileStyle';
 import React, { useState, useRef, useEffect } from 'react';
 import { Crown, Trophy, ChevronLeft, ChevronRight, Star, Zap } from 'lucide-react';
 import '../styles/HallOfFame.css';
@@ -154,16 +155,16 @@ export default function HallOfFame({ champions = [], onSelectUser, type = 'month
                   {/* Avatar */}
                   <div className="hof-card-av-wrap">
                     <div className="hof-card-av-ring" style={{ background: `linear-gradient(135deg, ${meta.color}88, ${meta.color})` }}>
-                      <Avatar
+                      <PlusAvatar userId={champ.id}><Avatar
                         user={champ}
                         size={100}
                         onClick={() => onSelectUser?.(champ.id)}
-                      />
+                      /></PlusAvatar>
                     </div>
                   </div>
 
                   {/* Nombre */}
-                  <h2 className="hof-card-name">{champ.name}</h2>
+                  <h2 className="hof-card-name"><PlusName userId={champ.id}>{champ.name}</PlusName></h2>
 
                   {/* Íconos de campeonatos (coronas o trofeos) */}
                   <div className="hof-card-crowns">
@@ -244,9 +245,9 @@ export default function HallOfFame({ champions = [], onSelectUser, type = 'month
                     <span className="hof-top3-badge" style={{ background: m.color }}>
                       {i + 1}
                     </span>
-                    <Avatar user={u} size={32} />
+                    <PlusAvatar userId={u.id}><Avatar user={u} size={32} /></PlusAvatar>
                     <div className="hof-top3-info">
-                      <span className="hof-top3-name">{u.name}</span>
+                      <span className="hof-top3-name"><PlusName userId={u.id}>{u.name}</PlusName></span>
                       <span className="hof-top3-crowns" style={{ color: m.color }}>
                         <TypeIcon size={10} /> {u.championships} {cfg.unitLabel}
                       </span>

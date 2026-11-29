@@ -85,6 +85,7 @@ import me.globalscore.app.features.ranking.RankingHistoryScreen
 import me.globalscore.app.features.ranking.Rankings
 import me.globalscore.app.features.ranking.logRankingError
 import me.globalscore.app.ui.TeamCrest
+import me.globalscore.app.features.plus.*
 import me.globalscore.app.features.plus.PlusAction
 import me.globalscore.app.features.plus.PlusScreen
 import me.globalscore.app.features.plus.plusBackgroundColor
@@ -161,6 +162,8 @@ internal fun HomeScreen(
     var screen by rememberSaveable(authId) { mutableStateOf("Inicio") }
     var profileOrigin by rememberSaveable(authId) { mutableStateOf("Inicio") }
     var notificationsOrigin by rememberSaveable(authId) { mutableStateOf("Inicio") }
+    val styleRepository = remember(database) { PlusProfileStyleRepository(database) }
+    val identityStyle = dashboard?.userId?.let { rememberPlusProfileStyle(styleRepository, it, screen) }
     var plusOrigin by rememberSaveable(authId) { mutableStateOf("Inicio") }
     val openPlus: () -> Unit = {
         if (screen != "Plus") {
@@ -202,6 +205,10 @@ internal fun HomeScreen(
                 logRankingError("Falló la carga del ranking: ${error::class.simpleName}: $detail")
                 rankingUpdated = null
                 rankingFailed = true
+                rankings = rankings?.let { current -> current.copy(
+                    global = current.global.copy(entries = current.global.entries.map { it.copy(plusStyle = null) }),
+                    monthly = current.monthly.copy(entries = current.monthly.entries.map { it.copy(plusStyle = null) }),
+                ) }
             } finally {
                 rankingLoading = false
             }
@@ -290,6 +297,14 @@ internal fun HomeScreen(
         if (lifecycleState != Lifecycle.State.RESUMED) return@LaunchedEffect
         if (dashboard == null || screen == "Inicio" || screen == "Partidos") refreshDashboard()
         if (screen == "Inicio" || screen == "Perfil" || (screen == "Ranking" && !hallOfFame)) refreshRanking()
+    }
+    LaunchedEffect(screen, lifecycleState, hallOfFame) {
+        if (screen == "Ranking" && !hallOfFame && lifecycleState == Lifecycle.State.RESUMED) {
+            while (true) {
+                refreshRanking(force = true)
+                delay(60_000)
+            }
+        }
     }
     LaunchedEffect(statsRepository, authId, statsUserId, screen, lifecycleState, statsRetry) {
         if (screen != "Estadísticas" || lifecycleState != Lifecycle.State.RESUMED || statsUserId == null) return@LaunchedEffect
@@ -399,7 +414,7 @@ internal fun HomeScreen(
                         Column(Modifier.widthIn(max = 560.dp).fillMaxSize().padding(horizontal = if (page == "Plus") 0.dp else 20.dp)) {
                             val data = dashboard
                             if (page !in listOf("Partidos", "Ligas", "Premios", "Perfil", "Notificaciones", "Historial de rankings", "Mis notas", "Plus")) {
-                                HomeHeader(data?.name ?: "GlobalScore", data?.avatar,
+                                HomeHeader(data?.name ?: "GlobalScore", data?.avatar, identityStyle,
                                     onPlus = openPlus, onNotifications = openNotifications,
                                     onProfile = openProfile)
                             }
@@ -603,7 +618,7 @@ internal fun HomeScreen(
 
 @Composable
 private fun HomeHeader(
-    name: String, avatar: String?,
+    name: String, avatar: String?, plusStyle: PlusProfileStyle?,
     onPlus: () -> Unit, onNotifications: () -> Unit, onProfile: () -> Unit,
 ) {
     Row(
@@ -611,7 +626,7 @@ private fun HomeHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.size(44.dp).shadow(1.dp, CircleShape).clip(CircleShape)
+            Modifier.size(44.dp).plusHalo(plusStyle).shadow(1.dp, CircleShape).clip(CircleShape)
                 .background(MaterialTheme.colorScheme.tertiary)
                 .clickable(onClickLabel = "Abrir mi perfil", onClick = onProfile)
                 .semantics { contentDescription = "Mi perfil" },
@@ -622,7 +637,7 @@ private fun HomeHeader(
             }
         }
         Column(Modifier.weight(1f).padding(start = 10.dp)) {
-            Text(name, maxLines = 1, color = MaterialTheme.colorScheme.primary, fontSize = 19.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold)
+            Text(name, maxLines = 1, color = plusNameColor(plusStyle, MaterialTheme.colorScheme.primary), style = plusNameTextStyle(plusStyle), fontSize = 19.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold)
             Text("temp. 26/27", color = MaterialTheme.colorScheme.primary, fontSize = 14.sp, lineHeight = 15.sp)
         }
         PlusAction(onClick = onPlus)

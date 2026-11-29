@@ -1,3 +1,4 @@
+import { PlusAvatar, PlusName, PlusProfileCustomizer } from '@/shared/ui/PlusProfileStyle';
 import { useProbabilityAccess } from '@/shared/hooks/useProbabilityPreference';
 import { Link } from 'react-router-dom';
 import React, { useState, useEffect } from "react";
@@ -506,6 +507,7 @@ function EditTab({
         <ArrowLeft size={18} />
       </button>
 
+      <PlusProfileCustomizer userId={currentUser.id} name={userData.name} avatar={userData.avatar_url} />
       <div className="mpm-edit-avatar">
         <AvatarUpload
           variant="field"
@@ -514,7 +516,7 @@ function EditTab({
           onUploadComplete={handleAvatarUpload}
           userLevel={userData.level}
         />
-        <h3 className="mpm-edit-username">{displayName}</h3>
+        <h3 className="mpm-edit-username"><PlusName userId={currentUser.id}>{displayName}</PlusName></h3>
       </div>
 
       <FieldBox id="edit-name" label="Nombre" icon={User}>
@@ -998,9 +1000,9 @@ export default function MobileProfileMain({
             onClick={() => handleNavigate("edit")}
             aria-label="Editar perfil"
           >
-            <Avatar user={currentUser} size={72} />
+            <PlusAvatar userId={currentUser.id}><Avatar user={currentUser} size={72} /></PlusAvatar>
           </button>
-          <span className="mpm-user-name">{currentUser?.name || "Usuario"}</span>
+          <span className="mpm-user-name"><PlusName userId={currentUser?.id}>{currentUser?.name || "Usuario"}</PlusName></span>
           <span className="mpm-user-sub">nivel {currentUser?.level || 1}</span>
         </div>
       </div>

@@ -1,3 +1,4 @@
+import { PlusAvatar, PlusName, PlusProfileCustomizer } from '@/shared/ui/PlusProfileStyle';
 import React, { useState, useEffect } from 'react';
 import {
   X, Crown, Flame, Shield, Gem, Globe, Heart,
@@ -340,7 +341,7 @@ export default function UserProfilePanel({ userId, onClose }) {
           </div>
 
           <div className="upp-avatar-row">
-            <div
+            <PlusAvatar userId={userId}><div
               className={`upp-av${userData.avatar_url ? ' upp-av--clickable' : ''}`}
               onClick={() => userData.avatar_url && setShowImage(true)}
             >
@@ -352,10 +353,10 @@ export default function UserProfilePanel({ userId, onClose }) {
                 <Shield size={9} />
                 <span>{userData.level || 1}</span>
               </div>
-            </div>
+            </div></PlusAvatar>
 
             <div className="upp-name-block">
-              <h2 className="upp-name">{userData.name || 'Usuario'}</h2>
+              <h2 className="upp-name"><PlusName userId={userId}>{userData.name || 'Usuario'}</PlusName></h2>
               {activeTitle && (
                 <div className="upp-title-badge" style={{ '--title-color': activeTitle.color || '#5b4fd8' }}>
                   <Gem size={10} />

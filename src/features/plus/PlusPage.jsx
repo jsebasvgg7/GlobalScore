@@ -21,7 +21,7 @@ export default function PlusPage() {
             <p className="plus-page-description">Más contexto para cada partido y un perfil con tu propio estilo.</p>
             <div className="plus-page-features">
               <div className="plus-page-feature"><ChartNoAxesCombined size={22} aria-hidden="true" /><div><h2>Lee mejor cada partido</h2><p>Consulta los porcentajes de victoria, empate y derrota.</p></div></div>
-              <div className="plus-page-feature"><Palette size={22} aria-hidden="true" /><div><h2>Haz tuyo el ranking <span>PRÓXIMAMENTE</span></h2><p>Color para tu nombre y un borde exclusivo para tu perfil.</p></div></div>
+              <div className="plus-page-feature"><Palette size={22} aria-hidden="true" /><div><h2>Haz tuyo el ranking</h2><p>Color para tu nombre y un borde exclusivo para tu perfil.</p></div></div>
             </div>
           </section>
           <section className="plus-page-plan" aria-label="Planes GlobalScore Plus">
@@ -42,7 +42,7 @@ export default function PlusPage() {
                 <p className="plus-page-card-description">Sigue cada jornada con más información y dale un toque propio a tu cuenta.</p>
                 <ul>
                   <li><Check size={16} aria-hidden="true" /><span>Desbloqueo total de pronósticos de los partidos</span></li>
-                  <li><Check size={16} aria-hidden="true" /><span>Nombre personalizado y borde exclusivo de perfil <small>Próximamente</small></span></li>
+                  <li><Check size={16} aria-hidden="true" /><span>Nombre personalizado y borde exclusivo de perfil</span></li>
                 </ul>
                 <div className="plus-page-card-footer">
                   <p>Precios previstos en US$. Las compras todavía no están disponibles.</p>

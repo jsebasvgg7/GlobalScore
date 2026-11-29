@@ -1,3 +1,4 @@
+import { PlusAvatar, PlusName } from '@/shared/ui/PlusProfileStyle';
 import React, { useState } from "react";
 import { Crown, Trophy, Star, Zap } from "lucide-react";
 import HistoryTriggerCard from "./HistoryTriggerCard";
@@ -77,9 +78,9 @@ export default function HallOfFamePanel({ champions = [], type = "monthly" }) {
                     </span>
 
                     <div className="hofp-step-row">
-                      <Avatar user={champ} />
+                      <PlusAvatar userId={champ.id}><Avatar user={champ} /></PlusAvatar>
                       <div className="hofp-step-info">
-                        <span className="hofp-step-name">{champ.name}</span>
+                        <span className="hofp-step-name"><PlusName userId={champ.id}>{champ.name}</PlusName></span>
                         <span className="hofp-step-pts" style={{ color: meta.color }}>
                           {fmt(champ.points)} pts
                         </span>
@@ -126,7 +127,7 @@ export default function HallOfFamePanel({ champions = [], type = "monthly" }) {
               <div className="hofp-global-row">
                 <span className="hofp-global-lbl">Dominador</span>
                 <span className="hofp-global-val hofp-global-val--leader">
-                  {champions[0].name}
+                  <PlusName userId={champions[0].id}>{champions[0].name}</PlusName>
                 </span>
               </div>
             )}

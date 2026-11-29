@@ -1,3 +1,4 @@
+import { PlusAvatar, PlusName, PlusProfileCustomizer } from '@/shared/ui/PlusProfileStyle';
 import { useProbabilityAccess } from '@/shared/hooks/useProbabilityPreference';
 import { Link } from 'react-router-dom';
 import React, { useState } from 'react';
@@ -365,6 +366,7 @@ function EditTab({ userData, setUserData, currentUser, loading, handleSave, hand
 
   return (
     <div className="pnew-tab-content">
+      <PlusProfileCustomizer userId={currentUser.id} name={userData.name} avatar={userData.avatar_url} />
       <div className="pnew-edit-avatar">
         <AvatarUpload currentUrl={userData.avatar_url} userId={currentUser.id} onUploadComplete={handleAvatarUpload} userLevel={userData.level} />
       </div>
@@ -576,19 +578,19 @@ function ProfileHeroDesktop({ userData, currentUser }) {
       </div>
 
       <div className="pnew-hero-avatar-wrap">
-        <div className={`pnew-hero-avatar${userData.avatar_url ? ' clickable' : ''}`}
+        <PlusAvatar userId={currentUser.id}><div className={`pnew-hero-avatar${userData.avatar_url ? ' clickable' : ''}`}
           onClick={() => userData.avatar_url && setShowViewer(true)}>
           {userData.avatar_url
             ? <img src={userData.avatar_url} alt={userData.name} />
             : <span>{(userData.name || 'U')[0].toUpperCase()}</span>}
-        </div>
+        </div></PlusAvatar>
         <div className="pnew-hero-level">
           <Crown size={10} /><span>Lvl {userData.level || 1}</span>
         </div>
       </div>
 
       <div className="pnew-hero-body">
-        <h2 className="pnew-hero-name">{userData.name || 'Usuario'}</h2>
+        <h2 className="pnew-hero-name"><PlusName userId={currentUser.id}>{userData.name || 'Usuario'}</PlusName></h2>
         <p className="pnew-hero-email">{userData.email}</p>
         {userData.bio && <p className="pnew-hero-bio">{userData.bio}</p>}
         <div className="pnew-hero-tags">

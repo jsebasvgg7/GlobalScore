@@ -34,7 +34,7 @@ The plans page follows the designer's violet layout, with a monthly/annual switc
 a translucent outlined price card, and no bottom navigation. The back arrow returns
 to the previous screen, and bottom spacing respects the system safe area. It lists
 match analysis/probabilities and personalized names/profile borders as the two
-planned benefits; the cosmetic entitlement is not yet implemented.
+benefits. Profile cosmetics require the third migration described below.
 The page offers monthly and annual selection with proposed launch prices of
 US$4.99/month and US$49.99/year. These are preview copy, not live store prices.
 
@@ -72,8 +72,7 @@ views or RPCs outside this repository for alternate probability read paths.
 
 The web `/plus` page and the native page describe the same access. All probability
 controls (including both profile settings layouts) require Plus. Session changes,
-expiration, polling and foreground refresh clear stale access. Cosmetic benefits
-and live payments remain separate pending work.
+expiration, polling and foreground refresh clear stale access. Live payments remain pending work.
 
 Before launch, load localized prices from Play,
 verify and acknowledge purchases on the backend, synchronize subscription lifecycle
@@ -83,3 +82,35 @@ subscription details must be included with the live purchase flow.
 ---
 
 Learn more about [Kotlin Multiplatform](https://www.jetbrains.com/help/kotlin-multiplatform-dev/get-started.html)…
+
+### Plus profile customization
+
+Apply `supabase/migrations/202611290003_plus_profile_styles.sql` after the first two
+Plus migrations. No remote migration is applied automatically.
+
+Edit Profile offers separate color choices for the avatar halo and glowing name,
+with six accessible light/dark palette pairs and independent effect switches.
+The dedicated **Guardar estilo Plus** button saves these preferences separately
+from normal profile fields. The same RPC contract is used by React web and the
+shared native code (Android and browser `/native/`).
+
+The database derives ownership from the signed-in Auth user; clients cannot write
+the styles table directly or choose another account. Saving requires active Plus.
+Public style reads expose only profile IDs and permitted style keys, never billing
+dates or Auth IDs. Expired/revoked accounts retain their choices but public reads
+return no effect. Both clients refresh visible styles periodically and on revisits.
+
+Effects are static, subdued glows; they do not change scores, positions or titles.
+The PostgreSQL test checks validation, ownership, expiry/revocation, persistence,
+re-activation, disabling effects and unchanged ranking points.
+
+For the local `/native/` production build, a worker heap exhaustion was resolved
+with a per-command Node limit (no persistent machine setting):
+
+```bash
+# Run from mobile/
+NODE_OPTIONS=--max-old-space-size=6144 ./gradlew :shared:jsBrowserDistribution --offline
+```
+
+Copy the production distribution into `public/native/` before building/publishing
+the React site; its output is served as static files and is not rebuilt by Vite.

@@ -1,3 +1,4 @@
+import { PlusAvatar, PlusName } from '@/shared/ui/PlusProfileStyle';
 import React, { useState, useEffect } from "react";
 import { Bell, Moon, Sun, Trophy, Award, BarChart3, Globe, User2, BookOpen, Shield, History, Notebook, Landmark } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
@@ -54,7 +55,7 @@ export default function MobileHeader({ currentUser }) {
 
         {/* Left: greeting */}
         <div className="mhd-left">
-          <span className="mhd-name">{firstName}</span>
+          <span className="mhd-name"><PlusName userId={currentUser?.id}>{firstName}</PlusName></span>
         </div>
 
         
@@ -83,7 +84,7 @@ export default function MobileHeader({ currentUser }) {
           </button>
 
           {/* Avatar */}
-          <button
+          <PlusAvatar userId={currentUser?.id}><button
             className="mhd-avatar"
             onClick={() => navigate("/profile")}
             aria-label="Perfil"
@@ -92,7 +93,7 @@ export default function MobileHeader({ currentUser }) {
               ? <img src={currentUser.avatar_url} alt={firstName} />
               : <span>{initials}</span>
             }
-          </button>
+          </button></PlusAvatar>
 
         </div>
       </header>

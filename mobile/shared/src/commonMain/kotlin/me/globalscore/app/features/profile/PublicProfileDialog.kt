@@ -1,5 +1,7 @@
 package me.globalscore.app.features.profile
 
+import me.globalscore.app.features.plus.*
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -94,6 +96,8 @@ internal fun PublicProfileDialog(
 @Composable
 private fun ProfileContent(database: SupabaseClient, userId: String, rankingLabel: String?) {
     val repository = remember(database) { PublicProfileRepository(database) }
+    val styleRepository = remember(database) { PlusProfileStyleRepository(database) }
+    val plusStyle = rememberPlusProfileStyle(styleRepository, userId)
     var selectedTab by rememberSaveable(userId) { mutableStateOf(ProfileTab.Stats.name) }
     val tab = ProfileTab.valueOf(selectedTab)
     ProfileLoad(userId, load = { repository.user(userId) }, loading = { PublicProfileSkeleton(tab) }) { user ->
@@ -101,7 +105,7 @@ private fun ProfileContent(database: SupabaseClient, userId: String, rankingLabe
             Modifier.fillMaxWidth().padding(bottom = 8.dp)
                 .verticalScroll(rememberScrollState()).padding(bottom = 8.dp),
         ) {
-            PublicProfileHero(user, rankingLabel)
+            PublicProfileHero(user, rankingLabel, plusStyle)
             Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 user.text("bio")?.trim()?.takeIf { it.isNotEmpty() }?.let { bio ->
                     Text(
@@ -210,7 +214,7 @@ private fun PublicProfileTabSkeleton(tab: ProfileTab) {
 }
 
 @Composable
-private fun PublicProfileHero(user: JsonObject, rankingLabel: String?) {
+private fun PublicProfileHero(user: JsonObject, rankingLabel: String?, plusStyle: PlusProfileStyle?) {
     val colors = MaterialTheme.colorScheme
     val name = user.text("name").orEmpty().ifBlank { "Jugador" }
     val crowns = user.count("monthly_championships")
@@ -229,7 +233,7 @@ private fun PublicProfileHero(user: JsonObject, rankingLabel: String?) {
         ) {
             Box(contentAlignment = Alignment.BottomCenter) {
                 Box(
-                    Modifier.padding(bottom = 8.dp).size(68.dp).clip(CircleShape).background(colors.tertiary)
+                    Modifier.padding(bottom = 8.dp).size(68.dp).plusHalo(plusStyle).clip(CircleShape).background(colors.tertiary)
                         .then(
                             if (avatar == null) Modifier else Modifier.clickable(
                                 onClickLabel = "Ampliar foto de $name", role = Role.Button,
@@ -252,8 +256,8 @@ private fun PublicProfileHero(user: JsonObject, rankingLabel: String?) {
             Column(Modifier.weight(1f).padding(top = 24.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        name, Modifier.weight(1f, fill = false), color = colors.primary,
-                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                        name, Modifier.weight(1f, fill = false), color = plusNameColor(plusStyle, colors.primary),
+                        style = plusNameTextStyle(plusStyle, MaterialTheme.typography.titleLarge), fontWeight = FontWeight.Bold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     if (crowns > 0) {

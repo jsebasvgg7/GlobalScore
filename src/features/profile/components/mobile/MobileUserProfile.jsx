@@ -1,3 +1,4 @@
+import { PlusAvatar, PlusName, PlusProfileCustomizer } from '@/shared/ui/PlusProfileStyle';
 import React, { useState, useEffect, useRef } from "react";
 import {
   X, Crown, Flame, Zap, Lock, ChevronRight,
@@ -631,12 +632,12 @@ export default function MobileUserProfile({ userId, onClose }) {
               </div>
               <div className="mup2-hero-body">
                 <div className="mup2-hero-av-wrap">
-                  <MupAvatar user={user} size={56} onOpen={setViewerImage} />
+                  <PlusAvatar userId={user.id}><MupAvatar user={user} size={56} onOpen={setViewerImage} /></PlusAvatar>
                   <span className="mup2-hero-lv">NV {user.level || 1}</span>
                 </div>
                 <div className="mup2-hero-info">
                   <div className="mup2-hero-name-row">
-                    <span className="mup2-hero-name">{user.name}</span>
+                    <span className="mup2-hero-name"><PlusName userId={user.id}>{user.name}</PlusName></span>
                     {(user.monthly_championships || 0) > 0 && (
                       <span className="mup2-hero-crown-badge">
                         <Crown size={9} />

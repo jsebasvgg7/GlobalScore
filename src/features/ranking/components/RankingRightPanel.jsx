@@ -1,3 +1,4 @@
+import { PlusAvatar, PlusName, PlusProfileCustomizer } from '@/shared/ui/PlusProfileStyle';
 import React from "react";
 import "../styles/RankingRightPanel.css";
 
@@ -22,16 +23,16 @@ function PodiumStep({ user, rank, rankingUsers }) {
       <div className="rrp-step-body">
         <div className="rrp-step-medal">{medals[rank]}</div>
 
-        <div className="rrp-step-avatar">
+        <PlusAvatar userId={user.id}><div className="rrp-step-avatar">
           {user.avatar_url ? (
             <img src={user.avatar_url} alt={user.name} />
           ) : (
             <span>{initials(user.name)}</span>
           )}
-        </div>
+        </div></PlusAvatar>
 
         <div className="rrp-step-info">
-          <span className="rrp-step-name">{user.name}</span>
+          <span className="rrp-step-name"><PlusName userId={user.id}>{user.name}</PlusName></span>
           <span className="rrp-step-pts">{fmt(user.rankPoints)} pts</span>
         </div>
 

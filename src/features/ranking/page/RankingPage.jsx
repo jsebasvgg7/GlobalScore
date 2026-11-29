@@ -1,3 +1,4 @@
+import { PlusAvatar, PlusName, PlusProfileCustomizer } from '@/shared/ui/PlusProfileStyle';
 import React, { useState, useEffect } from 'react';
 import {
   Target, TrendingUp, Calendar, Globe, Zap,
@@ -212,8 +213,8 @@ export default function RankingPage({ currentUser }) {
 
   const Av = ({ user, size = 'md' }) => {
     const cls = `lb-av lb-av-${size}`;
-    if (user.avatar_url) return <img src={user.avatar_url} alt={user.name} className={cls} />;
-    return <div className={`${cls} lb-av-ph`}>{user.name?.charAt(0).toUpperCase() || '?'}</div>;
+    if (user.avatar_url) return <PlusAvatar userId={user.id}><img src={user.avatar_url} alt={user.name} className={cls} /></PlusAvatar>;
+    return <PlusAvatar userId={user.id}><div className={`${cls} lb-av-ph`}>{user.name?.charAt(0).toUpperCase() || '?'}</div></PlusAvatar>;
   };
 
   if (loading) return <GlobalLoader variant="page" />;
@@ -350,7 +351,7 @@ export default function RankingPage({ currentUser }) {
                           <Av user={user} size="sm" />
                           <div className="lb-uinfo">
                             <span className="lb-uname">
-                              {user.name}
+                              <PlusName userId={user.id}>{user.name}</PlusName>
                               {isMe && <span className="lb-you">TÚ</span>}
                             </span>
                             <span className="lb-uname-sub">{user.rankCorrect} aciertos</span>

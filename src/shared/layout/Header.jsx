@@ -1,3 +1,4 @@
+import { PlusAvatar, PlusName } from '@/shared/ui/PlusProfileStyle';
 import React, { useState, useEffect } from "react";
 import { Trophy, LogOut, User2, Award, Shield, Bell, Home, BarChart3, Moon, Sun, Globe, NotebookPen, History, BookOpen, BadgeCheck } from "lucide-react";
 import { supabase } from '../services/supabase/client';
@@ -141,14 +142,14 @@ export default function Header({ currentUser, users = [], onProfileClick }) {
             role="button"
             tabIndex={0}
           >
-            <div className="gs-user-avatar">
+            <PlusAvatar userId={currentUser?.id}><div className="gs-user-avatar">
               {currentUser?.avatar_url
                 ? <img src={currentUser.avatar_url} alt={firstName} />
                 : <span>{initials}</span>
               }
-            </div>
+            </div></PlusAvatar>
             <div className="gs-user-info">
-              <span className="gs-user-name">{firstName}</span>
+              <span className="gs-user-name"><PlusName userId={currentUser?.id}>{firstName}</PlusName></span>
               <span className="gs-user-role">{currentUser?.is_admin ? "Admin" : "Jugador"}</span>
             </div>
           </div>

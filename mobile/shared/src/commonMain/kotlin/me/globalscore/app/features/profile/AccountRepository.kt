@@ -16,6 +16,7 @@ import kotlinx.serialization.json.booleanOrNull
 internal data class AccountProgress(val catalog: List<JsonObject>, val achievements: List<JsonObject>)
 
 internal class AccountRepository(private val client: SupabaseClient) {
+    val plusStyles = me.globalscore.app.features.plus.PlusProfileStyleRepository(client)
     suspend fun user(id: String): JsonObject = client.from("users").select(
         Columns.list(*(accountFields.keys + listOf(
             "email", "level", "gender", "avatar_url", "equipped_banner_url",

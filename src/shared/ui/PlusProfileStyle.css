@@ -1,0 +1,30 @@
+.plus-identity-plain { display: contents; }
+.plus-identity-avatar { --identity-color:var(--plus-identity-light); display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;vertical-align:middle;border-radius:50%;outline:2px solid var(--identity-color);outline-offset:2px;box-shadow:0 0 6px 2px color-mix(in srgb,var(--identity-color) 55%,transparent),0 0 15px 2px color-mix(in srgb,var(--identity-color) 25%,transparent); }
+.plus-identity-name { --identity-color:var(--plus-identity-light); color:var(--identity-color); text-shadow:0 0 7px color-mix(in srgb,var(--identity-color) 40%,transparent); }
+[data-theme="dark"] .plus-identity-avatar,[data-theme="dark"] .plus-identity-name {--identity-color:var(--plus-identity-dark);}
+.plus-customizer {padding:20px;margin:20px 0;border:1px solid var(--gs-brand,#664af8);background:var(--gs-surface,#fff);color:var(--gs-brand,#664af8);font-family:inherit;}
+.plus-customizer h3 {display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:16px;}
+.plus-customizer h3>span {font-size:9px;border:1px solid currentColor;padding:3px 5px;}
+.plus-customizer p {font-size:12px;line-height:1.7;}
+.plus-customizer a {color:inherit;text-decoration:underline;}
+.plus-custom-preview {display:flex;align-items:center;gap:20px;padding:18px 6px 24px;min-width:0;}
+.plus-custom-preview strong {overflow-wrap:anywhere;font-size:18px;line-height:1.5;}
+.plus-custom-photo {display:grid;place-items:center;width:58px;height:58px;border-radius:50%;background:#664af8;color:white;overflow:hidden;}
+.plus-custom-photo img {width:100%;height:100%;object-fit:cover;}
+.plus-customizer fieldset {border:1px solid currentColor;margin:12px 0;padding:12px;min-width:0;}
+.plus-customizer fieldset:disabled {opacity:.5;}
+.plus-customizer legend {font-size:12px;padding:0 6px;}
+.plus-custom-switch {display:flex;align-items:center;gap:8px;font-size:12px;margin-bottom:12px;}
+.plus-custom-colors {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;}
+.plus-custom-colors label {display:flex;align-items:center;flex-direction:column;gap:5px;position:relative;padding:5px;cursor:pointer;}
+.plus-custom-colors input {position:absolute;opacity:0;width:36px;height:36px;}
+.plus-custom-colors label>span {width:26px;height:26px;border-radius:50%;background:var(--swatch);border:3px solid var(--gs-surface,#fff);outline:1px solid transparent;}
+.plus-custom-colors input:checked+span {outline:2px solid currentColor;}
+.plus-custom-colors input:focus-visible+span {outline:2px dashed currentColor;outline-offset:3px;}
+.plus-custom-colors small {font-size:10px;}
+.plus-customizer button {min-height:44px;border:1px solid currentColor;color:inherit;background:transparent;padding:9px 14px;font:inherit;font-size:12px;cursor:pointer;}
+.plus-customizer button:disabled {opacity:.5;cursor:not-allowed;}
+[data-theme="dark"] .plus-customizer {background:#1a1824;color:#bba6ff;}
+
+.plus-identity-avatar > [class*="av"],.plus-identity-avatar img {border-radius:50%;}
+[data-theme="dark"] .plus-custom-colors label>span {background:var(--swatch-dark);}

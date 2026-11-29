@@ -48,6 +48,7 @@ import {
   useToast
 } from '@/shared/ui/Toast';
 
+import AdminPlusSection from '../components/AdminPlusSection';
 import AdminPushSection from '../components/AdminPushSection';
 import '../styles/AdminRightPanel.css';
 import '../styles/AdminBanners.css';
@@ -221,7 +222,7 @@ export default function AdminPage({ currentUser }) {
   // ── La sección histórica tiene su propio layout completo ──────
   // No necesita el panel derecho ni los controles normales
   const isHistorical = activeSection === 'historical';
-  const isPush = activeSection === 'push';
+  const isPush = activeSection === 'push' || activeSection === 'plus';
   const hasStandaloneSection = isHistorical || isPush;
 
   const navigationTabs = (
@@ -245,10 +246,10 @@ export default function AdminPage({ currentUser }) {
         {/* Pasamos la sección histórica a AdminNavigationTabs */}
         {isPush ? (
           <div className="admin-shell-row admin-push-layout">
-            <AdminPushSection>
+            <>{activeSection === 'plus' ? <AdminPlusSection navigation={navigationTabs} /> : <AdminPushSection>
               <AdminStatsOverview stats={stats} />
               {navigationTabs}
-            </AdminPushSection>
+            </AdminPushSection>}</>
           </div>
         ) : (
           <div className={isHistorical ? 'admin-shell-historical' : 'admin-shell-row'}>

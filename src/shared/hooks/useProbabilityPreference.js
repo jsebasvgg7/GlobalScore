@@ -33,6 +33,7 @@ export const useProbabilitySession = (currentUser, authenticatedId) => {
     let alive = true;
     let busy = false;
     let expiryTimer;
+    window.dispatchEvent(new Event('globalscore:identity-session'));
     publish(empty());
     if (!userId || !authenticatedId || profileAuthId !== authenticatedId) return;
     const refresh = async () => {

@@ -2,6 +2,7 @@ import React from 'react';
 import { Trophy, Target, Award, Shield, Package, Crown, Image, BookOpen, Bell } from 'lucide-react';
 
 const TAB_LABELS = {
+  plus: 'Plus',
   historical: 'His',
   matches: 'Par',
   leagues: 'Lig',
@@ -17,6 +18,7 @@ const TAB_LABELS = {
 
 export default function AdminNavigationTabs({ activeSection, setActiveSection, stats }) {
   const tabs = [
+    { id: 'plus', icon: Shield, badge: 0 },
     { id: 'historical', icon: BookOpen, badge: 0 },
     { id: 'matches', icon: Target, badge: stats.matches.pending },
     { id: 'leagues', icon: Trophy, badge: stats.leagues.active },

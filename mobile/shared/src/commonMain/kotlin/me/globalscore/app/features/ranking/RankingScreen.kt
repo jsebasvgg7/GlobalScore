@@ -1,5 +1,7 @@
 package me.globalscore.app.features.ranking
 
+import me.globalscore.app.features.plus.*
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -186,8 +188,8 @@ private fun RankingPodium(entries: List<RankingEntry>, onSelect: (String) -> Uni
                 Modifier.weight(1f, fill = entries.size > 1).clickable { onSelect(entry.id) },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                RankedAvatar(entry.name, entry.avatar, entry.position, 64.dp, compactBadge = true, podiumBadge = true)
-                Text(entry.name, Modifier.padding(horizontal = 3.dp), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, color = colors.primary)
+                RankedAvatar(entry.name, entry.avatar, entry.position, 64.dp, compactBadge = true, podiumBadge = true, plusStyle = entry.plusStyle)
+                Text(entry.name, Modifier.padding(horizontal = 3.dp), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, color = plusNameColor(entry.plusStyle, colors.primary), style = plusNameTextStyle(entry.plusStyle))
                 Text("${entry.stats.points} pts", fontSize = 13.sp, color = colors.primary)
                 Spacer(Modifier.height(8.dp))
                 PodiumTower(entry.position, if (entries.size == 1) Modifier.widthIn(max = 116.dp) else Modifier)
@@ -254,9 +256,9 @@ internal fun RankingRow(entry: RankingEntry, archived: Boolean, onSelect: (() ->
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            RankedAvatar(entry.name, entry.avatar, entry.position, 42.dp, compactBadge = true)
+            RankedAvatar(entry.name, entry.avatar, entry.position, 42.dp, compactBadge = true, plusStyle = entry.plusStyle)
             Column(Modifier.weight(1f)) {
-                Text(entry.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, color = colors.primary)
+                Text(entry.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, color = plusNameColor(entry.plusStyle, colors.primary), style = plusNameTextStyle(entry.plusStyle))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -293,7 +295,7 @@ internal fun RankingRow(entry: RankingEntry, archived: Boolean, onSelect: (() ->
 }
 
 @Composable
-internal fun RankedAvatar(name: String, avatar: String?, position: Int, size: Dp, compactBadge: Boolean = false, podiumBadge: Boolean = false, whiteRing: Boolean = false) {
+internal fun RankedAvatar(name: String, avatar: String?, position: Int, size: Dp, compactBadge: Boolean = false, podiumBadge: Boolean = false, whiteRing: Boolean = false, plusStyle: PlusProfileStyle? = null) {
     val colors = MaterialTheme.colorScheme
     val ring = when {
         podiumBadge -> colors.primary
@@ -303,7 +305,7 @@ internal fun RankedAvatar(name: String, avatar: String?, position: Int, size: Dp
     val showCrown = podiumBadge && position == 1
     Box(Modifier.padding(bottom = if (compactBadge) 10.dp else 5.dp), contentAlignment = Alignment.BottomCenter) {
         Box(
-            Modifier.padding(top = if (showCrown) 18.dp else 0.dp).size(size)
+            Modifier.padding(top = if (showCrown) 18.dp else 0.dp).size(size).plusHalo(plusStyle)
                 .then(if (ring != null) Modifier.background(ring, CircleShape).padding(2.dp) else Modifier)
                 .background(colors.tertiary, CircleShape),
             contentAlignment = Alignment.Center,

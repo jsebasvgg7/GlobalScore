@@ -1,3 +1,4 @@
+import { PlusAvatar, PlusName, PlusProfileCustomizer } from '@/shared/ui/PlusProfileStyle';
 import React, { useState, useRef, useEffect } from "react";
 import { Globe, Calendar, Crown, Trophy, ChevronLeft, ChevronRight, Zap, Star, Flame, Target } from "lucide-react";
 import { MobileUserProfile } from "@/features/profile";
@@ -73,10 +74,10 @@ function PodiumStep({ user, rank, isMe, onSelect }) {
           aria-current={isMe ? "true" : undefined}
         >
           <span className="mrk-pod-av">
-            <MobAvatar user={user} size={rank === 1 ? "pod1" : "pod"} />
+            <PlusAvatar userId={user.id}><MobAvatar user={user} size={rank === 1 ? "pod1" : "pod"} /></PlusAvatar>
             <span className="mrk-pod-tag">{pad2(rank)}</span>
           </span>
-          <span className="mrk-pod-name">{user.name}</span>
+          <span className="mrk-pod-name"><PlusName userId={user.id}>{user.name}</PlusName></span>
           <span className="mrk-pod-pts">{fmt(user.rankPoints)} pts</span>
         </button>
       )}
@@ -104,12 +105,12 @@ function RankItem({ user, pos, isMe, index, onSelect }) {
         aria-current={isMe ? "true" : undefined}
       >
         <span className="mrk-item-av">
-          <MobAvatar user={user} size="list" />
+          <PlusAvatar userId={user.id}><MobAvatar user={user} size="list" /></PlusAvatar>
           <span className="mrk-item-pos">{pad2(pos)}</span>
         </span>
         <span className="mrk-item-info">
           <span className="mrk-item-name">
-            <span className="mrk-item-name-text">{user.name}</span>
+            <span className="mrk-item-name-text"><PlusName userId={user.id}>{user.name}</PlusName></span>
             {isMe && <span className="mrk-item-you">Tú</span>}
           </span>
           <span className="mrk-item-sub">
@@ -210,13 +211,13 @@ function MobSalonDeLaFama({ champions, onSelect, hofType }) {
         <button className="sal-medal" onClick={() => onSelect(leader.id)}>
           <span className="sal-medal-banner" style={bannerStyle}>
             <span className="sal-medal-av">
-              <MobAvatar user={leader} size="sal" />
+              <PlusAvatar userId={leader.id}><MobAvatar user={leader} size="sal" /></PlusAvatar>
               <span className="sal-chip">#1</span>
             </span>
           </span>
           <span className="sal-medal-body">
             <span className="sal-medal-id">
-              <span className="sal-medal-name">{leader.name}</span>
+              <span className="sal-medal-name"><PlusName userId={leader.id}>{leader.name}</PlusName></span>
               <span className="sal-medal-role">el dominador</span>
             </span>
             <span className="sal-medal-stats">
@@ -245,9 +246,9 @@ function MobSalonDeLaFama({ champions, onSelect, hofType }) {
             {runnersUp.map((u, i) => (
               <li key={u.id} style={{ "--i": i }}>
                 <button className="sal-row" onClick={() => onSelect(u.id)}>
-                  <MobAvatar user={u} size="row" />
+                  <PlusAvatar userId={u.id}><MobAvatar user={u} size="row" /></PlusAvatar>
                   <span className="sal-row-id">
-                    <span className="sal-row-name">{u.name}</span>
+                    <span className="sal-row-name"><PlusName userId={u.id}>{u.name}</PlusName></span>
                     <span className="sal-row-meta">
                       <span className="sal-chip sal-chip--sm">#{i + 2}</span>
                       <TypeIcon size={13} strokeWidth={1.75} aria-hidden="true" />
@@ -281,9 +282,9 @@ function MobSalonDeLaFama({ champions, onSelect, hofType }) {
             {rest.map((u, i) => (
               <li key={u.id} style={{ "--i": i }}>
                 <button className="sal-row sal-row--compact" onClick={() => onSelect(u.id)}>
-                  <MobAvatar user={u} size="rowc" />
+                  <PlusAvatar userId={u.id}><MobAvatar user={u} size="rowc" /></PlusAvatar>
                   <span className="sal-row-id">
-                    <span className="sal-row-name">{u.name}</span>
+                    <span className="sal-row-name"><PlusName userId={u.id}>{u.name}</PlusName></span>
                     <span className="sal-row-meta">
                       <span className="sal-chip sal-chip--sm">#{i + 6}</span>
                     </span>
@@ -313,11 +314,11 @@ function MobSalonDeLaFama({ champions, onSelect, hofType }) {
                   onClick={() => onSelect(holder.id)}
                 >
                   <span className="sal-hito-av">
-                    <MobAvatar user={holder} size="hito" />
+                    <PlusAvatar userId={holder.id}><MobAvatar user={holder} size="hito" /></PlusAvatar>
                     <span className="sal-hito-badge"><Icon size={15} strokeWidth={1.75} aria-hidden="true" /></span>
                   </span>
                   <span className="sal-hito-id">
-                    <span className="sal-hito-name">{holder.name}</span>
+                    <span className="sal-hito-name"><PlusName userId={holder.id}>{holder.name}</PlusName></span>
                     <span className="sal-hito-lbl">{label}</span>
                   </span>
                   <span className="sal-hito-val">

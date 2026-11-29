@@ -1,5 +1,9 @@
 package me.globalscore.app.features.ranking
 
+import me.globalscore.app.features.plus.PlusProfileStyle
+import me.globalscore.app.features.plus.PlusProfileStyleRepository
+import kotlinx.coroutines.CancellationException
+
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
@@ -38,6 +42,7 @@ internal data class RankingEntry(
     val avatar: String?,
     val position: Int,
     val stats: RankingStats,
+    val plusStyle: PlusProfileStyle? = null,
 )
 
 internal data class RankingTable(
@@ -72,6 +77,10 @@ internal class RankingRepository(private val client: SupabaseClient) {
             )
         }
 
+        val styles = try { PlusProfileStyleRepository(client).load(users.map { it.id }) }
+        catch(e: CancellationException) { throw e }
+        catch(_: Exception) { emptyMap<String, PlusProfileStyle>() }
+
         fun table(statsFor: (RankingUser) -> RankingStats): RankingTable {
             val scored = users.map { it to statsFor(it) }
             val entries = scored.filter { (_, stats) -> stats.points > 0 }
@@ -81,7 +90,7 @@ internal class RankingRepository(private val client: SupabaseClient) {
                         .thenBy { it.first.id },
                 )
                 .mapIndexed { index, (user, stats) ->
-                    RankingEntry(user.id, user.name.orEmpty().ifBlank { "Jugador" }, user.avatar, index + 1, stats)
+                    RankingEntry(user.id, user.name.orEmpty().ifBlank { "Jugador" }, user.avatar, index + 1, stats, styles[user.id])
                 }
             return RankingTable(entries, scored.count { it.second.predictions > 0 }, users.size)
         }
@@ -133,6 +142,9 @@ internal class RankingRepository(private val client: SupabaseClient) {
             }.decodeList<JsonObject>()
         }.associateBy { it.string("id") }
 
+        val styles = try { PlusProfileStyleRepository(client).load(history.keys.toList()) }
+        catch(e: CancellationException) { throw e }
+        catch(_: Exception) { emptyMap<String, PlusProfileStyle>() }
         return history.map { (id, titles) ->
             val profile = profiles[id]
             Champion(
@@ -144,6 +156,7 @@ internal class RankingRepository(private val client: SupabaseClient) {
                 bestPoints = titles.mapNotNull { it.number("points") }.maxOrNull() ?: 0,
                 firstEdition = titles.mapNotNull { it.string(edition)?.takeIf(String::isNotBlank) }.minOrNull(),
                 bestStreak = profile?.number("best_streak") ?: 0,
+                plusStyle = styles[id],
             )
         }.sortedWith(compareByDescending(Champion::titles).thenByDescending(Champion::bestPoints).thenBy(Champion::id))
     }
@@ -181,6 +194,7 @@ internal data class Champion(
     val bestPoints: Int,
     val firstEdition: String?,
     val bestStreak: Int,
+    val plusStyle: PlusProfileStyle? = null,
 )
 
 internal data class ArchivedMonth(val year: Int, val month: Int, val participants: Int) {

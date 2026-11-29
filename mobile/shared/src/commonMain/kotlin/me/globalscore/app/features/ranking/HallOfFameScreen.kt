@@ -1,5 +1,8 @@
 package me.globalscore.app.features.ranking
 
+import me.globalscore.app.features.plus.*
+import kotlinx.coroutines.delay
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
@@ -48,11 +51,15 @@ internal fun HallOfFameScreen(database: SupabaseClient, bottomPadding: Dp, onOpe
     LaunchedEffect(repository, monthly, refresh) {
         failed = false
         try {
-            champions = repository.loadChampions(monthly)
+            while (true) {
+                champions = repository.loadChampions(monthly)
+                delay(60_000)
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
             logRankingError("Falló la carga del salón: ${error::class.simpleName}")
+            champions = champions?.map { it.copy(plusStyle = null) }
             failed = true
         }
     }
@@ -170,7 +177,7 @@ private fun ChampionCard(
                 ) {
                     RemoteImage(champion.banner, Modifier.matchParentSize(), ContentScale.Crop)
                     Box(Modifier.padding(start = 10.dp, bottom = 6.dp).clickable(onClick = onSelect)) {
-                        RankedAvatar(champion.name, champion.avatar, index + 1, 42.dp, compactBadge = true, whiteRing = true)
+                        RankedAvatar(champion.name, champion.avatar, index + 1, 42.dp, compactBadge = true, whiteRing = true, plusStyle = champion.plusStyle)
                     }
                     if (!leader) {
                         ChampionToggle(
@@ -186,7 +193,7 @@ private fun ChampionCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.clickable(onClick = onSelect)) {
-                        RankedAvatar(champion.name, champion.avatar, index + 1, 40.dp, compactBadge = true)
+                        RankedAvatar(champion.name, champion.avatar, index + 1, 40.dp, compactBadge = true, plusStyle = champion.plusStyle)
                     }
                     ChampionIdentity(champion, glyph, onSelect, Modifier.weight(1f).padding(start = 8.dp))
                     ChampionToggle(expanded = false, onToggle = onToggle)
@@ -265,7 +272,7 @@ private fun HallChampionSkeleton(featured: Boolean) {
 @Composable
 private fun ChampionIdentity(champion: Champion, glyph: DrawableResource, onSelect: () -> Unit, modifier: Modifier) {
     Column(modifier.clickable(onClick = onSelect)) {
-        Text(champion.name, fontSize = 15.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(champion.name, color = plusNameColor(champion.plusStyle, MaterialTheme.colorScheme.primary), style = plusNameTextStyle(champion.plusStyle), fontSize = 15.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Row(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
