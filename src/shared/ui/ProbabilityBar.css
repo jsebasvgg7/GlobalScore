@@ -93,3 +93,7 @@
   outline: 2px solid var(--pb-accent);
   outline-offset: 2px;
 }
+
+.pb-plus-link { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.pb-plus-link:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.pb-switch:disabled { opacity: .45; cursor: not-allowed; }

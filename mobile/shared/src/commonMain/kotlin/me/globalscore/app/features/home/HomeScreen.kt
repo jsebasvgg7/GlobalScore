@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -84,6 +85,9 @@ import me.globalscore.app.features.ranking.RankingHistoryScreen
 import me.globalscore.app.features.ranking.Rankings
 import me.globalscore.app.features.ranking.logRankingError
 import me.globalscore.app.ui.TeamCrest
+import me.globalscore.app.features.plus.PlusAction
+import me.globalscore.app.features.plus.PlusScreen
+import me.globalscore.app.features.plus.plusBackgroundColor
 
 private val Violet = Color(0xFF664AF8)
 private val HomePurpleGradient = Brush.horizontalGradient(listOf(Violet, Color(0xFF4439B6)))
@@ -157,6 +161,13 @@ internal fun HomeScreen(
     var screen by rememberSaveable(authId) { mutableStateOf("Inicio") }
     var profileOrigin by rememberSaveable(authId) { mutableStateOf("Inicio") }
     var notificationsOrigin by rememberSaveable(authId) { mutableStateOf("Inicio") }
+    var plusOrigin by rememberSaveable(authId) { mutableStateOf("Inicio") }
+    val openPlus: () -> Unit = {
+        if (screen != "Plus") {
+            plusOrigin = screen
+            screen = "Plus"
+        }
+    }
     val openProfile: () -> Unit = {
         if (screen != "Perfil") {
             if (screen != "Notificaciones" || notificationsOrigin != "Perfil") profileOrigin = screen
@@ -205,6 +216,10 @@ internal fun HomeScreen(
     var statsRetry by remember(authId, statsUserId) { mutableIntStateOf(0) }
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val preferenceUserId = dashboard?.userId
+    var plusExpiry by remember(repository, authId) { mutableStateOf<kotlin.time.Instant?>(null) }
+    var plusAccessLoaded by remember(repository, authId) { mutableStateOf(false) }
+    var plusProbabilities by remember(repository, authId) { mutableStateOf<Map<String, Triple<Int?, Int?, Int?>>>(emptyMap()) }
+    val plusActive = plusAccessLoaded && plusExpiry?.let { it > Clock.System.now() } == true
     var showProbabilities by remember(repository, authId, preferenceUserId) { mutableStateOf<Boolean?>(null) }
     var probabilityPreferenceBusy by remember(repository, authId, preferenceUserId) { mutableStateOf(false) }
     var probabilityPreferenceError by remember(repository, authId, preferenceUserId) { mutableStateOf<String?>(null) }
@@ -212,14 +227,25 @@ internal fun HomeScreen(
         val userId = preferenceUserId ?: return
         if (probabilityPreferenceBusy) return
         probabilityPreferenceBusy = true
+        plusAccessLoaded = false
         probabilityPreferenceError = null
         scope.launch {
             try {
-                showProbabilities = repository.loadProbabilityPreference(userId)
+                val expiry = repository.loadPlusExpiry()
+                val active = expiry?.let { it > Clock.System.now() } == true
+                val probabilities = if (active) repository.loadPlusProbabilities() else emptyMap()
+                val preference = if (active) repository.loadProbabilityPreference(userId) else false
+                plusExpiry = expiry
+                plusProbabilities = probabilities
+                showProbabilities = preference
+                plusAccessLoaded = true
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                probabilityPreferenceError = "No se pudo cargar la preferencia de probabilidades."
+                plusExpiry = null
+                plusProbabilities = emptyMap()
+                showProbabilities = false
+                probabilityPreferenceError = "No se pudo verificar tu acceso Plus. Reintenta."
             } finally {
                 probabilityPreferenceBusy = false
             }
@@ -228,7 +254,7 @@ internal fun HomeScreen(
     fun saveProbabilityPreference(show: Boolean) {
         val userId = preferenceUserId ?: return
         val previous = showProbabilities ?: return
-        if (probabilityPreferenceBusy || show == previous) return
+        if (!plusActive || probabilityPreferenceBusy || show == previous) return
         probabilityPreferenceBusy = true
         probabilityPreferenceError = null
         showProbabilities = show
@@ -247,8 +273,18 @@ internal fun HomeScreen(
     }
     LaunchedEffect(repository, authId, preferenceUserId, screen, lifecycleState) {
         if (screen == "Partidos" && lifecycleState == Lifecycle.State.RESUMED) {
-            refreshProbabilityPreference()
+            while (true) {
+                refreshProbabilityPreference()
+                delay(60_000)
+            }
         }
+    }
+    LaunchedEffect(plusExpiry) {
+        val expiry = plusExpiry ?: return@LaunchedEffect
+        delay((expiry - Clock.System.now()).inWholeMilliseconds.coerceAtLeast(1L))
+        plusExpiry = null
+        plusProbabilities = emptyMap()
+        showProbabilities = false
     }
     LaunchedEffect(repository, authId, screen, lifecycleState, hallOfFame) {
         if (lifecycleState != Lifecycle.State.RESUMED) return@LaunchedEffect
@@ -339,37 +375,45 @@ internal fun HomeScreen(
         val bottomInset = WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding()
         val navigationClearance = if (keyboardVisible) 12.dp else 86.dp + bottomInset
         Box(
-            Modifier.fillMaxSize().background(palette.background)
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                .imePadding(),
+            Modifier.fillMaxSize().background(palette.background).imePadding(),
         ) {
             AnimatedContent(
                 targetState = screen,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().clipToBounds(),
                 transitionSpec = {
-                    (fadeIn(tween(210)) + slideInHorizontally(tween(240)) { width -> width / 18 })
-                        .togetherWith(fadeOut(tween(130)))
+                    val involvesPlus = initialState == "Plus" || targetState == "Plus"
+                    (fadeIn(tween(if (involvesPlus) 280 else 210)) +
+                        slideInHorizontally(tween(if (involvesPlus) 300 else 240)) { width ->
+                            if (involvesPlus) width / 10 else width / 18
+                        }).togetherWith(fadeOut(tween(if (involvesPlus) 180 else 130)))
                 },
                 label = "Cambio de pantalla",
             ) { page ->
                 screenState.SaveableStateProvider(page) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                        Column(Modifier.widthIn(max = 560.dp).fillMaxSize().padding(horizontal = 20.dp)) {
+                    Box(
+                        Modifier.fillMaxSize()
+                            .background(if (page == "Plus") plusBackgroundColor(dark) else palette.background)
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        Column(Modifier.widthIn(max = 560.dp).fillMaxSize().padding(horizontal = if (page == "Plus") 0.dp else 20.dp)) {
                             val data = dashboard
-                            if (page !in listOf("Partidos", "Ligas", "Premios", "Perfil", "Notificaciones", "Historial de rankings", "Mis notas")) {
-                                HomeHeader(data?.name ?: "GlobalScore", data?.avatar, dark,
-                                    onTheme = onToggleTheme, onNotifications = openNotifications,
+                            if (page !in listOf("Partidos", "Ligas", "Premios", "Perfil", "Notificaciones", "Historial de rankings", "Mis notas", "Plus")) {
+                                HomeHeader(data?.name ?: "GlobalScore", data?.avatar,
+                                    onPlus = openPlus, onNotifications = openNotifications,
                                     onProfile = openProfile)
                             }
-                            Spacer(Modifier.height(8.dp))
+                            if (page != "Plus") Spacer(Modifier.height(8.dp))
                             if (data != null && (page == "Inicio" || page == "Partidos") && loadFailed) {
                                 Text("No se pudo actualizar. Se muestran los últimos datos.", color = palette.error)
                             }
                             when (page) {
+                                "Plus" -> PlusScreen(Modifier.weight(1f), dark = dark, bottomPadding = bottomInset, onClose = { screen = plusOrigin })
                                 "Inicio", "Partidos" -> PullToRefreshBox(
                                     isRefreshing = dashboardLoading || (page == "Inicio" && rankingLoading),
                                     onRefresh = {
                                         refreshDashboard(force = true)
+                                        if (page == "Partidos") refreshProbabilityPreference()
                                         if (page == "Inicio") refreshRanking(force = true)
                                     },
                                     modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -402,13 +446,19 @@ internal fun HomeScreen(
                                         )
                                         else -> MatchesScreen(
                                             modifier = Modifier.fillMaxSize(),
-                                            dashboard = data,
+                                            dashboard = data.copy(matches = data.matches.map { match ->
+                                                val probabilities = plusProbabilities[match.id].takeIf { plusActive }
+                                                match.copy(homeProbability = probabilities?.first, drawProbability = probabilities?.second, awayProbability = probabilities?.third)
+                                            }),
                                             selectedMatch = selectedMatch,
                                             onBack = { screen = "Inicio" },
                                             autosave = autosave,
                                             bottomPadding = navigationClearance,
-                                            probabilities = showProbabilities == true,
-                                            probabilityToggleEnabled = showProbabilities != null && !probabilityPreferenceBusy,
+                                            probabilities = plusActive && showProbabilities == true,
+                                            probabilityToggleEnabled = plusActive && showProbabilities != null && !probabilityPreferenceBusy,
+                                            plusActive = plusActive,
+                                            plusAccessLoaded = plusAccessLoaded,
+                                            onOpenPlus = openPlus,
                                             probabilityPreferenceError = probabilityPreferenceError,
                                             onRetryProbabilityPreference = ::refreshProbabilityPreference,
                                             onProbabilityChange = ::saveProbabilityPreference,
@@ -537,9 +587,9 @@ internal fun HomeScreen(
                     }
                 }
             }
-            if (!keyboardVisible) {
+            if (!keyboardVisible && screen != "Plus") {
                 NavigationBar(
-                    if (screen == "Historial de rankings") "Ranking" else screen,
+                    when (screen) { "Historial de rankings" -> "Ranking"; "Plus" -> "Perfil"; else -> screen },
                     onTab = {
                         if (it == "Perfil") openProfile() else screen = it
                     },
@@ -553,8 +603,8 @@ internal fun HomeScreen(
 
 @Composable
 private fun HomeHeader(
-    name: String, avatar: String?, dark: Boolean,
-    onTheme: () -> Unit, onNotifications: () -> Unit, onProfile: () -> Unit,
+    name: String, avatar: String?,
+    onPlus: () -> Unit, onNotifications: () -> Unit, onProfile: () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(top = 7.dp, bottom = 12.dp),
@@ -575,8 +625,8 @@ private fun HomeHeader(
             Text(name, maxLines = 1, color = MaterialTheme.colorScheme.primary, fontSize = 19.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold)
             Text("temp. 26/27", color = MaterialTheme.colorScheme.primary, fontSize = 14.sp, lineHeight = 15.sp)
         }
-        RoundAction(if (dark) Res.drawable.huge_sun_01 else Res.drawable.hall_moon_filled, "Cambiar tema", raised = true, onClick = onTheme)
-        Spacer(Modifier.width(7.dp))
+        PlusAction(onClick = onPlus)
+        Spacer(Modifier.width(3.dp))
         val showInvitation = LocalPushInvitation.current
         BadgedBox(badge = { if (showInvitation) Badge(containerColor = MaterialTheme.colorScheme.tertiary) }) {
             RoundAction(

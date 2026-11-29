@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { CheckCircle2, Equal, TrendingDown, TrendingUp } from "lucide-react";
 import { getProbabilityTrend, hasMatchProbability } from "@/shared/utils/matchProbability";
-import { useShowProbabilities } from "@/shared/hooks/useProbabilityPreference";
+import { useShowProbabilities, useProbabilityMatch } from "@/shared/hooks/useProbabilityPreference";
 import '../styles/MatchCard.css';
 import { useTheme } from '@/context/ThemeContext';
 import { resolveLeagueLogoUrl } from '@/shared/utils/logoHelper.js';
@@ -115,6 +115,7 @@ export default function MatchCard({ match, userPred, onPredict, isActive = false
           ? { label: "Guardado", mod: "saved" }
           : { label: "Pendiente", mod: "pending" };
 
+  match = useProbabilityMatch(match);
   const probabilitiesEnabled = useShowProbabilities();
   const showProb = probabilitiesEnabled && hasMatchProbability(match);
   const trend = showProb ? getProbabilityTrend(match) : null;

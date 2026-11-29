@@ -1,3 +1,4 @@
+import { useProbabilitySession } from '@/shared/hooks/useProbabilityPreference';
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { supabase } from '@/shared/services/supabase/client';
@@ -25,6 +26,7 @@ import RoomsPage from "@/features/logbook/page/RoomsPage";
 import RoomPage from "@/features/logbook/page/RoomPage";
 import { PageLoader } from "@/shared/ui";
 import "./styles/layout.css";
+import PlusPage from './features/plus/PlusPage';
 
 export default function App() {
   const [session, setSession] = useState(null);
@@ -33,6 +35,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [initialLoad, setInitialLoad] = useState(true);
   const [showProfile, setShowProfile] = useState(false);
+  useProbabilitySession(currentUser, session?.user?.id);
 
   useEffect(() => {
     if (loading && initialLoad) {
@@ -260,6 +263,7 @@ export default function App() {
           />
 
           {/* ── Rutas protegidas ── */}
+          <Route path="/plus" element={session ? <PlusPage /> : <Navigate to="/" replace />} />
           <Route
             path="/app"
             element={session ? <DashboardPage /> : <Navigate to="/" replace />}

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { CheckCircle2, Trophy, Target, Award, Star, Shield, Clock, Equal, TrendingDown, TrendingUp } from "lucide-react";
 import { getProbabilityTrend, hasMatchProbability } from "@/shared/utils/matchProbability";
-import { useShowProbabilities } from "@/shared/hooks/useProbabilityPreference";
+import { useShowProbabilities, useProbabilityMatch } from "@/shared/hooks/useProbabilityPreference";
 import './MobileCardsGlobal.css';
 import { useTheme } from '@/context/ThemeContext';
 import { resolveLeagueLogoUrl } from '@/shared/utils/logoHelper.js';
@@ -203,6 +203,7 @@ export function MatchCardMobile({ match, userPred, onPredict }) {
   const isPastDeadline = deadline && now >= deadline;
   const isLive = match.status === "live";
   const isDisabled = isPastDeadline || match.status !== "pending";
+  match = useProbabilityMatch(match);
   const probabilitiesEnabled = useShowProbabilities();
   const showProb = probabilitiesEnabled && hasMatchProbability(match);
   const probTrend = showProb ? getProbabilityTrend(match) : null;

@@ -42,6 +42,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -67,6 +74,9 @@ internal fun MatchesScreen(
     bottomPadding: Dp,
     probabilities: Boolean,
     probabilityToggleEnabled: Boolean,
+    plusActive: Boolean,
+    plusAccessLoaded: Boolean,
+    onOpenPlus: () -> Unit,
     probabilityPreferenceError: String?,
     onRetryProbabilityPreference: () -> Unit,
     onProbabilityChange: (Boolean) -> Unit,
@@ -155,7 +165,19 @@ internal fun MatchesScreen(
                     Text("!", color = primary, fontSize = 11.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold)
                 }
                 Text(
-                    "Los porcentajes orientan, no garantizan el resultado.",
+                    when {
+                        !plusAccessLoaded -> AnnotatedString("Verificando acceso Plus…")
+                        !plusActive -> buildAnnotatedString {
+                            append("Activa ")
+                            withLink(LinkAnnotation.Clickable(
+                                tag = "plus",
+                                styles = TextLinkStyles(SpanStyle(color = primary, textDecoration = TextDecoration.Underline)),
+                                linkInteractionListener = { onOpenPlus() },
+                            )) { append("GlobalScore Plus") }
+                            append(" para ver los pronósticos de los partidos.")
+                        }
+                        else -> AnnotatedString("Los porcentajes orientan, no garantizan el resultado.")
+                    },
                     Modifier.weight(1f),
                     color = primary, fontSize = 11.sp, lineHeight = 13.sp,
                     maxLines = 2, overflow = TextOverflow.Ellipsis,

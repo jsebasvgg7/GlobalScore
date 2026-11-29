@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Trophy, LogOut, User2, Award, Shield, Bell, Home, BarChart3, Moon, Sun, Globe, NotebookPen, History, BookOpen } from "lucide-react";
+import { Trophy, LogOut, User2, Award, Shield, Bell, Home, BarChart3, Moon, Sun, Globe, NotebookPen, History, BookOpen, BadgeCheck } from "lucide-react";
 import { supabase } from '../services/supabase/client';
 import { useNavigate, useLocation } from "react-router-dom";
 import { useTheme } from "../../context/ThemeContext";
@@ -41,6 +41,7 @@ export default function Header({ currentUser, users = [], onProfileClick }) {
    // { path: "/world", icon: Globe, label: "Mundo" },
     { path: "/history", icon: History, label: "Histórico" },
     { path: "/profile", icon: User2, label: "Perfil" },
+    { path: "/plus", icon: BadgeCheck, label: "Plus" },
     { path: "/notes", icon: NotebookPen, label: "Notas" },
     { path: "/libreta", icon: BookOpen, label: "Libreta" },
     ...(currentUser?.is_admin ? [{ path: "/admin", icon: Shield, label: "Admin" }] : []),
@@ -52,7 +53,7 @@ export default function Header({ currentUser, users = [], onProfileClick }) {
 
   return (
     <>
-      <MobileHeader currentUser={currentUser} />
+      {location.pathname !== "/plus" && <MobileHeader currentUser={currentUser} />}
 
       <aside className="gs-sidebar">
         <div className="gs-logo-wrap">

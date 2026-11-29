@@ -1,3 +1,5 @@
+import { useProbabilityAccess } from '@/shared/hooks/useProbabilityPreference';
+import { Link } from 'react-router-dom';
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -656,6 +658,7 @@ function SettingsSection({
   handleLogout, handleReset, handleExport, setShowDeleteConfirm,
   currentUser, theme, toggleTheme,
 }) {
+  const { active: plusActive } = useProbabilityAccess();
   const Toggle = ({ checked, onChange, disabled }) => (
     <button
       className={`mpm-toggle${checked ? " mpm-toggle--on" : ""}`}
@@ -723,8 +726,8 @@ function SettingsSection({
             </Row>
           </Card>
           <Card title="Pronósticos">
-            <Row label="Mostrar pronósticos" desc="Porcentajes de victoria en los partidos. Son una guía estadística, no una certeza">
-              <Toggle checked={preferences.show_probabilities} onChange={() => handleToggle("show_probabilities")} />
+            <Row label="Mostrar pronósticos" desc={plusActive ? "Porcentajes de victoria en los partidos. Son una guía estadística, no una certeza" : <>Activa <Link to="/plus" style={{ color: "inherit", textDecoration: "underline" }}>GlobalScore Plus</Link> para ver los pronósticos de los partidos.</>}>
+              <Toggle disabled={!plusActive} checked={plusActive && preferences.show_probabilities} onChange={() => handleToggle("show_probabilities")} />
             </Row>
           </Card>
         </div>

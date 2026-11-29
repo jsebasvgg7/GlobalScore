@@ -72,7 +72,7 @@ export const useDataLoader = () => {
 
         while (true) {
           const { data, error } = await supabase
-            .from("matches")
+            .from('matches_public')
             .select("*, predictions(*)")
             .eq("status", "pending")
             .range(from, from + PAGE_SIZE - 1);

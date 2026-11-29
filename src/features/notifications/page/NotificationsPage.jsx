@@ -88,7 +88,7 @@ export default function NotificationsPage({ currentUser }) {
       sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
 
       const { data: matches, error } = await supabase
-        .from('matches')
+        .from('matches_public')
         .select('*')
         .gte('created_at', sevenDaysAgo.toISOString())
         .order('created_at', { ascending: false });

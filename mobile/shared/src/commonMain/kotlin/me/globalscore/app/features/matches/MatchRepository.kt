@@ -2,6 +2,7 @@ package me.globalscore.app.features.matches
 
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.postgrest.query.Columns
 import kotlinx.serialization.json.*
@@ -50,6 +51,14 @@ private fun JsonObject.string(key: String) = (get(key) as? JsonPrimitive)?.conte
 private fun JsonObject.number(key: String) = (get(key) as? JsonPrimitive)?.doubleOrNull?.toInt()
 
 internal class MatchRepository(private val client: SupabaseClient) {
+    suspend fun loadPlusExpiry(): Instant? = client.postgrest.rpc("get_my_plus_access")
+        .decodeList<JsonObject>().firstOrNull()?.string("expires_at")?.let(Instant::parse)
+
+    suspend fun loadPlusProbabilities(): Map<String, Triple<Int?, Int?, Int?>> =
+        client.postgrest.rpc("get_my_plus_probabilities").decodeList<JsonObject>().associate { row ->
+            requireNotNull(row.string("id")) to Triple(row.number("prob_home"), row.number("prob_draw"), row.number("prob_away"))
+        }
+
     suspend fun loadProbabilityPreference(userId: String): Boolean {
         val preference = client.from("user_preferences").select(Columns.list("show_probabilities")) {
             filter { eq("user_id", userId) }
@@ -76,7 +85,7 @@ internal class MatchRepository(private val client: SupabaseClient) {
             ?: error("Tu cuenta todavía no tiene un perfil de GlobalScore.")
         val userId = requireNotNull(user.string("id"))
         val matches = readPages { start, end ->
-            client.from("matches").select {
+            client.from("matches").select(Columns.list("id", "league", "home_team", "away_team", "time", "date", "home_team_logo_url", "away_team_logo_url", "league_logo_url", "deadline", "is_knockout")) {
                 filter { eq("status", "pending") }
                 order("id", Order.ASCENDING)
                 range(start, end)
@@ -92,9 +101,9 @@ internal class MatchRepository(private val client: SupabaseClient) {
                 homeLogo = row.string("home_team_logo_url"),
                 awayLogo = row.string("away_team_logo_url"),
                 leagueLogo = row.string("league_logo_url"),
-                homeProbability = row.number("prob_home"),
-                drawProbability = row.number("prob_draw"),
-                awayProbability = row.number("prob_away"),
+                homeProbability = null,
+                drawProbability = null,
+                awayProbability = null,
                 deadline = row.string("deadline"),
                 knockout = row.string("is_knockout") == "true",
             )
@@ -121,7 +130,7 @@ internal class MatchRepository(private val client: SupabaseClient) {
 
     suspend fun save(userId: String, match: Match, prediction: Prediction) {
         check(!match.isClosed()) { "El plazo para pronosticar terminó." }
-        val pending = client.from("matches").select {
+        val pending = client.from("matches").select(Columns.list("id", "deadline")) {
             filter {
                 eq("id", match.id)
                 eq("status", "pending")

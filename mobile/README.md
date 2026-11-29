@@ -26,6 +26,60 @@ Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
 - Android tests: `./gradlew :shared:testAndroidHostTest`
 - iOS tests: `./gradlew :shared:iosSimulatorArm64Test`
 
+### GlobalScore Plus
+
+The home header opens a native plans preview. The verification icon stays centered
+and its small PLUS badge sits at the top right. Theme selection remains in Profile.
+The plans page follows the designer's violet layout, with a monthly/annual switch,
+a translucent outlined price card, and no bottom navigation. The back arrow returns
+to the previous screen, and bottom spacing respects the system safe area. It lists
+match analysis/probabilities and personalized names/profile borders as the two
+planned benefits; the cosmetic entitlement is not yet implemented.
+The page offers monthly and annual selection with proposed launch prices of
+US$4.99/month and US$49.99/year. These are preview copy, not live store prices.
+
+Purchasing is explicitly unavailable until Google Play Billing and server-side
+verification are connected. The app now checks `get_my_plus_access` and loads
+percentages through `get_my_plus_probabilities` only while access is valid.
+Without Plus, the percentage switch is disabled and offers the plans page;
+entering score predictions and earning points remain free.
+Errors fail closed and provide retry; expiration clears the displayed percentages.
+
+Apply `supabase/migrations/202611290001_plus_access.sql`, then
+`supabase/migrations/202611290002_protect_plus_probabilities.sql` before testing access.
+It adds `plus_access`, keyed by the Supabase Auth UUID (not the public profile ID),
+with `expires_at` and `revoked`. Clients can read only their own row and cannot
+grant themselves Plus. Only a trusted backend/service role may write access.
+No migration has been applied remotely by this change.
+
+The isolated database access test can be run from the repository root with
+`python3 supabase/tests/plus_access_test.py` (requires local PostgreSQL tools).
+It creates a temporary cluster, never connects to the production database,
+and checks active, missing, expired/revoked access, RLS, and client write denial.
+
+The second migration removes client SELECT permissions on probability columns,
+including explicit column grants. Basic match columns keep authenticated SELECT
+and their existing RLS. Web queries use the `matches_public` security-invoker view,
+which excludes probabilities; match creation/result updates stay on the base table
+and retain their existing policies. Percentages come only from the Plus RPC.
+The migration reloads PostgREST's schema cache for embedded predictions.
+
+Deploy the new web alongside the second migration: old web builds using wildcard
+SELECT on `matches` will fail after column permissions are tightened. Verify
+pending match lists, embedded predictions, history/export, notifications and admin
+creation/finishing on the real Supabase project. Audit any additional exposed
+views or RPCs outside this repository for alternate probability read paths.
+
+The web `/plus` page and the native page describe the same access. All probability
+controls (including both profile settings layouts) require Plus. Session changes,
+expiration, polling and foreground refresh clear stale access. Cosmetic benefits
+and live payments remain separate pending work.
+
+Before launch, load localized prices from Play,
+verify and acknowledge purchases on the backend, synchronize subscription lifecycle
+events into Supabase, and enforce access on the server. Restore purchases and legal
+subscription details must be included with the live purchase flow.
+
 ---
 
 Learn more about [Kotlin Multiplatform](https://www.jetbrains.com/help/kotlin-multiplatform-dev/get-started.html)…

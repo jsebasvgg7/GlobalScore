@@ -23,7 +23,7 @@ export const updateMatchResult = async (matchId, updateData) => {
 
 export const getMatchWithPredictions = async (matchId) => {
     const { data, error } = await supabase
-        .from('matches')
+        .from('matches_public')
         .select('*, predictions(*)')
         .eq('id', matchId)
         .single();
@@ -543,7 +543,7 @@ export const loadAllAdminData = async () => {
         botData,
     ] = await Promise.all([
         supabase
-            .from('matches')
+            .from('matches_public')
             .select('*, predictions(*)')
             .order('created_at', { ascending: false })
             .range(0, 5000),

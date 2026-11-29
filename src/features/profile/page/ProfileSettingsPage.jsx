@@ -1,3 +1,5 @@
+import { useProbabilityAccess } from '@/shared/hooks/useProbabilityPreference';
+import { Link } from 'react-router-dom';
 import React, { useState } from 'react';
 import {
   User, Bell, Shield, Database, Info,
@@ -434,6 +436,7 @@ function EditTab({ userData, setUserData, currentUser, loading, handleSave, hand
 function SettingsSection({ section, preferences, saving, handleToggle, handleSelect, handleLogout,
   handleReset, handleExport, setShowDeleteConfirm, currentUser, theme, toggleTheme }) {
 
+  const { active: plusActive } = useProbabilityAccess();
   const Toggle = ({ checked, onChange, disabled }) => (
     <button className={`pnew-toggle${checked ? ' pnew-toggle--on' : ''}`} onClick={onChange} disabled={disabled || saving}>
       <div className="pnew-toggle-knob" />
@@ -492,8 +495,8 @@ function SettingsSection({ section, preferences, saving, handleToggle, handleSel
             </Row>
           </Card>
           <Card title="Pronósticos">
-            <Row label="Mostrar pronósticos" desc="Porcentajes de victoria en los partidos. Son una guía estadística, no una certeza">
-              <Toggle checked={preferences.show_probabilities} onChange={() => handleToggle('show_probabilities')} />
+            <Row label="Mostrar pronósticos" desc={plusActive ? "Porcentajes de victoria en los partidos. Son una guía estadística, no una certeza" : <>Activa <Link to="/plus" style={{ color: "inherit", textDecoration: "underline" }}>GlobalScore Plus</Link> para ver los pronósticos de los partidos.</>}>
+              <Toggle disabled={!plusActive} checked={plusActive && preferences.show_probabilities} onChange={() => handleToggle('show_probabilities')} />
             </Row>
           </Card>
         </div>

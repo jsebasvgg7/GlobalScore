@@ -1,3 +1,4 @@
+import { useProbabilityAccess } from './useProbabilityPreference';
 import { useState, useEffect } from 'react';
 import { supabase } from '../services/supabase/client';
 
@@ -27,6 +28,7 @@ const DEFAULT_PREFERENCES = {
 };
 
 export const useSettings = (currentUser) => {
+  const { active: plusActive } = useProbabilityAccess();
   const [preferences, setPreferences] = useState(DEFAULT_PREFERENCES);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -126,6 +128,7 @@ export const useSettings = (currentUser) => {
   // ACTUALIZAR PREFERENCIA INDIVIDUAL
   // ============================================
   const updatePreference = async (key, value) => {
+    if (key === 'show_probabilities' && !plusActive) return { success: false, error: 'Plus requerido' };
     const updatedPrefs = { ...preferences, [key]: value };
     setPreferences(updatedPrefs); // Actualización optimista
 
@@ -159,7 +162,7 @@ export const useSettings = (currentUser) => {
 
       const { data: predictions } = await supabase
         .from('predictions')
-        .select('*, matches(*)')
+        .select('*, matches:matches_public(*)')
         .eq('user_id', currentUser.id);
 
       const { data: leaguePreds } = await supabase
