@@ -63,7 +63,7 @@ export function PlusName({userId,children,style:preview}) {
 export function PlusAvatar({userId,children,style:preview}) {
  const saved=usePlusProfileStyle(userId);
  const style=preview===undefined?saved:preview;
- return <span className={style?.halo_enabled?'plus-identity-avatar':'plus-identity-plain'} style={vars(style,'halo_color')}>{children}</span>;
+ return <span data-halo={style?.halo_enabled?style.halo_color:undefined} className={style?.halo_enabled?'plus-identity-avatar':'plus-identity-plain'} style={vars(style,'halo_color')}>{children}</span>;
 }
 export function PlusProfileCustomizer({userId,name,avatar}) {
  const {active,loaded}=useProbabilityAccess();

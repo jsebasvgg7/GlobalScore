@@ -398,3 +398,9 @@
     display: none;
   }
 }
+/* Keep the Plus ring fitted to its avatar inside the column layout. */
+.rrp-step-body > .plus-identity-avatar {
+  align-self: flex-start;
+  width: max-content;
+  height: max-content;
+}

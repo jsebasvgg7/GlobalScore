@@ -182,3 +182,7 @@ private fun StyleChoice(label:String,checked:Boolean,color:PlusProfileColor,enab
   }
  }
 }
+
+@Composable
+internal fun plusHaloColor(style: PlusProfileStyle?, fallback: Color): Color =
+ if (style?.haloEnabled == true) { if(LocalDarkTheme.current) style.haloColor.dark else style.haloColor.light } else fallback

@@ -1581,3 +1581,38 @@
   0%, 100% { box-shadow: 0 0 0 0 rgba(244, 114, 182, 0); }
   50%       { box-shadow: 0 0 0 3px rgba(244, 114, 182, 0.12); }
 }
+/* The overlap belongs to the Plus wrapper so its ring stays square. */
+.upp-avatar-row > .plus-identity-avatar {
+  width: 70px;
+  height: 70px;
+  margin-top: -28px;
+  align-self: flex-start;
+}
+.upp-avatar-row > .plus-identity-avatar > .upp-av {
+  margin-top: 0;
+  width: 70px;
+  height: 70px;
+  border: 0;
+  border-radius: 50%;
+}
+
+/* Paint the identity above the banner and keep its badge outside the photo. */
+.upp-avatar-row > .plus-identity-avatar {
+  position: relative;
+  z-index: 3;
+  overflow: visible;
+}
+.upp-avatar-row > .plus-identity-avatar > .upp-av {
+  overflow: visible;
+}
+.upp-avatar-row > .plus-identity-avatar > .upp-av > img {
+  border-radius: 50%;
+}
+.upp-avatar-row > .plus-identity-avatar .upp-lv-ring {
+  z-index: 1;
+  bottom: -5px;
+  right: -5px;
+  border-radius: 3px;
+  min-height: 19px;
+  white-space: nowrap;
+}

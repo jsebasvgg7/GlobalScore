@@ -82,7 +82,6 @@ internal fun AccountScreen(
     val repository = remember(database) { AccountRepository(database) }
     val publicRepository = remember(database) { PublicProfileRepository(database) }
     var page by rememberSaveable(userId) { mutableStateOf(AccountPage.Main.name) }
-    var saved by rememberSaveable(userId) { mutableStateOf(false) }
     var revision by rememberSaveable(userId) { mutableIntStateOf(0) }
     var editOrigin by rememberSaveable(userId) { mutableStateOf(AccountPage.Main.name) }
     val menuScroll = rememberScrollState()
@@ -143,7 +142,6 @@ internal fun AccountScreen(
                             publicRepository.titles(userId, monthly = true).size +
                                 publicRepository.titles(userId, monthly = false).size
                         }
-                        if (saved) Text("Perfil actualizado.", color = MaterialTheme.colorScheme.primary)
                         ProfileMenuSection("General")
                         ProfileMenuLink("modo oscuro", "apariencia de la app", Res.drawable.huge_sun_01, action = onTheme)
                         ProfileMenuLink("notificaciones", "centro de avisos e info.", Res.drawable.huge_notification_01, action = onNotifications)
@@ -164,7 +162,6 @@ internal fun AccountScreen(
                     AccountPage.Edit -> ProfileLoad(userId, load = { repository.user(userId) }) { user ->
                         AccountEditor(repository, userId, authId, user) { name, avatar, banner ->
                             onProfileSaved(name, avatar, banner)
-                            saved = true
                             revision++
                             open(AccountPage.valueOf(editOrigin))
                         }
@@ -231,7 +228,6 @@ internal fun AccountScreen(
                         signOutError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     }
                     AccountPage.Account -> {
-                        if (saved) Text("Perfil actualizado.", color = MaterialTheme.colorScheme.primary)
                         ProfileMenuSection("Información personal")
                         ProfileLoad(
                             "$userId:$revision", load = { repository.user(userId) },

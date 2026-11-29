@@ -247,7 +247,7 @@ internal fun RankingRow(entry: RankingEntry, archived: Boolean, onSelect: (() ->
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
         color = colors.surface,
-        border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.12f)),
+        border = BorderStroke(1.dp, plusHaloColor(entry.plusStyle, colors.primary).copy(alpha = 0.25f)),
         shadowElevation = 1.dp,
     ) {
         val rowModifier = if (onSelect == null) Modifier else Modifier.clickable(onClick = onSelect)
@@ -297,13 +297,16 @@ internal fun RankingRow(entry: RankingEntry, archived: Boolean, onSelect: (() ->
 @Composable
 internal fun RankedAvatar(name: String, avatar: String?, position: Int, size: Dp, compactBadge: Boolean = false, podiumBadge: Boolean = false, whiteRing: Boolean = false, plusStyle: PlusProfileStyle? = null) {
     val colors = MaterialTheme.colorScheme
+    val accent = plusHaloColor(plusStyle, colors.primary)
     val ring = when {
+        plusStyle?.haloEnabled == true -> null
         podiumBadge -> colors.primary
         whiteRing -> Color.White
         else -> null
     }
+    val badgeOffset = if (plusStyle?.haloEnabled == true) 14.dp else if (compactBadge) 10.dp else 5.dp
     val showCrown = podiumBadge && position == 1
-    Box(Modifier.padding(bottom = if (compactBadge) 10.dp else 5.dp), contentAlignment = Alignment.BottomCenter) {
+    Box(Modifier.padding(bottom = badgeOffset + 2.dp), contentAlignment = Alignment.BottomCenter) {
         Box(
             Modifier.padding(top = if (showCrown) 18.dp else 0.dp).size(size).plusHalo(plusStyle)
                 .then(if (ring != null) Modifier.background(ring, CircleShape).padding(2.dp) else Modifier)
@@ -317,23 +320,25 @@ internal fun RankedAvatar(name: String, avatar: String?, position: Int, size: Dp
         if (showCrown) {
             Icon(
                 painterResource(Res.drawable.hall_crown), "Primer puesto",
-                Modifier.align(Alignment.TopCenter).size(16.dp), tint = colors.primary,
+                Modifier.align(Alignment.TopCenter).offset(y = (-6).dp).size(16.dp), tint = accent,
             )
         }
         Surface(
-            Modifier.offset(y = if (compactBadge) 10.dp else 5.dp),
+            Modifier.offset(y = badgeOffset),
             shape = RoundedCornerShape(4.dp),
             shadowElevation = 1.dp,
+            color = colors.surface,
+            border = if (plusStyle?.haloEnabled == true) BorderStroke(1.dp, accent.copy(alpha = 0.5f)) else null,
         ) {
             if (compactBadge) {
                 Text(
-                    "#$position", Modifier.padding(horizontal = 3.dp), color = colors.primary,
+                    "#$position", Modifier.padding(horizontal = 5.dp, vertical = 2.dp), color = accent,
                     fontSize = if (podiumBadge) 11.sp else 10.sp,
                     lineHeight = if (podiumBadge) 13.sp else 12.sp,
                     maxLines = 1, fontWeight = FontWeight.Bold,
                 )
             } else {
-                Text("#$position", Modifier.padding(horizontal = 4.dp), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("#$position", Modifier.padding(horizontal = 5.dp, vertical = 2.dp), color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
