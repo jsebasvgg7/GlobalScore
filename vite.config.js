@@ -7,12 +7,14 @@ export default defineConfig({
   plugins: [
     react(),
     {
-      name: 'app-route-entry',
+      name: 'app-route-entries',
       writeBundle({ dir }) {
-        // Serve direct /app visits even when the host's SPA rewrite is missing.
-        const appDir = resolve(dir, 'app');
-        mkdirSync(appDir, { recursive: true });
-        copyFileSync(resolve(dir, 'index.html'), resolve(appDir, 'index.html'));
+        // Keep direct entry points working even without a host-level SPA rewrite.
+        for (const route of ['app', 'plus']) {
+          const routeDir = resolve(dir, route);
+          mkdirSync(routeDir, { recursive: true });
+          copyFileSync(resolve(dir, 'index.html'), resolve(routeDir, 'index.html'));
+        }
       }
     },
     {

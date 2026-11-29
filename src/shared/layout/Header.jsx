@@ -32,7 +32,8 @@ export default function Header({ currentUser, users = [], onProfileClick }) {
     navigate("/");
   };
 
-  const isActive = (path) => location.pathname === path;
+  const currentPath = location.pathname.replace(/\/$/, '');
+  const isActive = (path) => currentPath === path;
 
   const sidebarItems = [
     { path: "/app", icon: Home, label: "Inicio" },
@@ -53,7 +54,7 @@ export default function Header({ currentUser, users = [], onProfileClick }) {
 
   return (
     <>
-      {location.pathname !== "/plus" && <MobileHeader currentUser={currentUser} />}
+      {currentPath !== "/plus" && <MobileHeader currentUser={currentUser} />}
 
       <aside className="gs-sidebar">
         <div className="gs-logo-wrap">
