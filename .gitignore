@@ -7,6 +7,7 @@ dist
 doc/
 /mobile/androidApp/release/
 .gradle/
+AGENTS.md
 
 # Compilaciones antiguas y archivos locales
 
