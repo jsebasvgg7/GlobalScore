@@ -19,7 +19,7 @@ with tempfile.TemporaryDirectory(prefix='globalscore-deadline-test-') as directo
     def sql(statement, fails=False):
         result = run(['psql', '-h', str(root), '-p', '55441', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-At'], input=statement)
         assert bool(result.returncode) == fails, result.stderr or result.stdout
-        return result.stdout.strip()
+        return result.stderr if fails else result.stdout.strip()
 
     def account(identity):
         return f"set role authenticated; set request.jwt.claim.sub='{identity}'; "
@@ -38,8 +38,8 @@ with tempfile.TemporaryDirectory(prefix='globalscore-deadline-test-') as directo
             create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
             grant usage on schema auth to authenticated,anon;
             insert into auth.users values ('{PAID}'),('{FREE}');
-            create table public.users(id uuid primary key,auth_id uuid unique);
-            insert into public.users select id,id from auth.users;
+            create table public.users(id uuid primary key,auth_id uuid unique,predictions integer default 0);
+            insert into public.users(id,auth_id) select id,id from auth.users;
             create table public.matches(id text primary key,date text,time text,status text,deadline timestamptz,
                 home_team text default 'AAA',away_team text default 'BBB',is_knockout boolean default false,
                 prob_home numeric,prob_draw numeric,prob_away numeric);
@@ -58,13 +58,32 @@ with tempfile.TemporaryDirectory(prefix='globalscore-deadline-test-') as directo
                 exists(select 1 from public.matches m where m.id=match_id and now()<m.deadline));""")
         for name in ['202611290001_plus_access.sql', '202611290002_protect_plus_probabilities.sql', '202612030001_plus_prediction_deadlines.sql']:
             sql((ROOT / 'supabase/migrations' / name).read_text())
+        sql("""create function public.update_user_predictions_count() returns trigger language plpgsql as $$
+            begin
+                update users u set predictions=(select count(*) from predictions p where p.user_id=u.id)
+                where u.id=coalesce(new.user_id,old.user_id);
+                return coalesce(new,old);
+            end $$;
+            create trigger trigger_update_predictions_count after insert or update or delete on public.predictions
+            for each row execute function public.update_user_predictions_count();""")
+        match('legacy_trigger', '60 minutes')
+        error = sql(save(FREE, 'legacy_trigger'), True)
+        assert 'relation "users" does not exist' in error, error
+        assert sql('select count(*) from public.predictions;') == '0'
+        sql((ROOT / 'supabase/migrations/202612030002_prediction_count_schema.sql').read_text())
         sql(f"insert into public.plus_access values('{PAID}',clock_timestamp()+interval '1 day',false);")
         match('future', '60 minutes')
         assert sql(save(FREE, 'future')).endswith('1')
         assert sql(save(FREE, 'future', 3, 0)).endswith('1')
         assert sql('select count(*) from public.predictions;') == '1'
+        assert sql("select predictions from public.users where id='"+FREE+"';") == '1'
         sql(account(FREE)+"select * from public.save_match_prediction('future',9,9,null,'"+FREE+"',true);", True)
         assert sql("select home_score from public.predictions where match_id='future';") == '3'
+        match('counter_delete', '60 minutes')
+        assert sql(save(FREE, 'counter_delete')).endswith('1')
+        assert sql("select predictions from public.users where id='"+FREE+"';") == '2'
+        sql("set request.jwt.claim.sub='"+FREE+"'; delete from public.predictions where match_id='counter_delete';")
+        assert sql("select predictions from public.users where id='"+FREE+"';") == '1'
         match('extension', '10 minutes')
         sql(save(FREE, 'extension'), True)
         assert sql(save(PAID, 'extension')).endswith('1')
@@ -109,6 +128,6 @@ with tempfile.TemporaryDirectory(prefix='globalscore-deadline-test-') as directo
         sql("set timezone='Pacific/Auckland'; update public.matches set date='2026-12-04',time='00:10:00' where id='future';")
         assert sql("select kickoff_at=timestamp with time zone '2026-12-04 05:10:00+00' and deadline=timestamp with time zone '2026-12-04 04:40:00+00' from public.matches where id='future';") == 't'
         sql(account(FREE)+'select prob_home from public.matches_public;', True)
-        print('PASS: free/Plus windows, expiry/revocation, ownership, direct writes, legacy RLS, UTC, offline arrival and existing predictions')
+        print('PASS: legacy trigger regression, prediction count, free/Plus windows, expiry/revocation, ownership, direct writes, legacy RLS, UTC, offline arrival and existing predictions')
     finally:
         run(['pg_ctl', '-D', str(root / 'data'), '-m', 'immediate', 'stop'])

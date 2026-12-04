@@ -1,5 +1,7 @@
 package me.globalscore.app.features.matches
 
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -37,4 +39,11 @@ class PredictionDeadlineTest {
         assertTrue(match.copy(kickoff = null).isClosed(kickoff - 60.minutes))
         assertTrue(match.copy(kickoff = "invalid").isClosed(kickoff - 60.minutes))
     }
+    @Test
+    fun colombiaFixedOffsetFormatsClosureAcrossMidnight() {
+        val zone = TimeZone.of("UTC-05:00")
+        assertEquals("2026-12-03T23:40", (kickoff - 30.minutes).toLocalDateTime(zone).toString())
+        assertEquals("2026-12-04T00:10", kickoff.toLocalDateTime(zone).toString())
+    }
+
 }

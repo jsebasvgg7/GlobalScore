@@ -337,7 +337,7 @@ private fun MatchCard(
                 match.homeProbability, draft.away, canEdit, Modifier.padding(bottom = 4.dp),
                 draft.advancing == "away", advancingAction("away")) { update(draft.copy(away = it)) }
             HorizontalDivider(color = colors.primary.copy(alpha = 0.22f))
-            val deadline = match.deadlineInstant()?.toLocalDateTime(TimeZone.of("America/Bogota"))
+            val deadline = match.deadlineInstant()?.toLocalDateTime(TimeZone.of("UTC-05:00"))
             val closingTime = deadline?.time?.toString()?.take(5) ?: "—"
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically) {

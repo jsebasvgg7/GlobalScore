@@ -38,6 +38,12 @@ export default function MatchCard({ match, userPred, onPredict, isActive = false
   const [isSaved, setIsSaved] = useState(userPred !== undefined);
   const [isSaving, setIsSaving] = useState(false);
   const saveTimeoutRef = useRef(null);
+  const onPredictRef = useRef(onPredict);
+  const savedHome = userPred?.home_score;
+  const savedAway = userPred?.away_score;
+  const savedAdvancing = userPred?.predicted_advancing_team ?? null;
+
+  useEffect(() => { onPredictRef.current = onPredict; }, [onPredict]);
 
   useEffect(() => {
     setHomeScore(userPred?.home_score ?? "");
@@ -58,16 +64,16 @@ export default function MatchCard({ match, userPred, onPredict, isActive = false
     const away = parseInt(awayScore);
     const isValid = !isNaN(home) && !isNaN(away) && homeScore !== "" && awayScore !== "";
     const isDiff =
-      home !== userPred?.home_score ||
-      away !== userPred?.away_score ||
-      advancingTeam !== userPred?.predicted_advancing_team;
+      home !== savedHome ||
+      away !== savedAway ||
+      advancingTeam !== savedAdvancing;
 
     if (isValid && isDiff) {
       setIsSaved(false);
       saveTimeoutRef.current = setTimeout(async () => {
         setIsSaving(true);
         try {
-          await onPredict(match.id, home, away, advancingTeam);
+          await onPredictRef.current(match.id, home, away, advancingTeam);
           setTimeout(() => { setIsSaved(true); setIsSaving(false); }, 300);
         } catch (err) {
           console.error("❌ Error guardando:", err);
@@ -76,7 +82,7 @@ export default function MatchCard({ match, userPred, onPredict, isActive = false
       }, 1000);
     }
     return () => { if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current); };
-  }, [homeScore, awayScore, advancingTeam, isDisabled, match.id, onPredict, userPred]);
+  }, [homeScore, awayScore, advancingTeam, isDisabled, match.id, savedHome, savedAway, savedAdvancing]);
 
   const handleScoreChange = (team, value) => {
     if (isDisabled) return;
