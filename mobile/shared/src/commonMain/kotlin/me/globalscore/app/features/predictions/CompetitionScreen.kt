@@ -1,5 +1,10 @@
 package me.globalscore.app.features.predictions
 
+import me.globalscore.app.ui.EmptyContent
+import me.globalscore.app.ui.RefreshNoticeHost
+
+import me.globalscore.app.ui.RefreshNotice
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -124,6 +129,7 @@ internal fun CompetitionScreen(
                 Icon(painterResource(Res.drawable.huge_champion), null, Modifier.size(22.dp), tint = primary)
             }
         }
+        RefreshNoticeHost()
         Row(
             Modifier.fillMaxWidth().padding(vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
@@ -132,13 +138,12 @@ internal fun CompetitionScreen(
                 RetroFilter(option.label, filter == option) { filter = option }
             }
         }
+        if (error) RefreshNotice("No se pudieron cargar los datos.") { retry++ }
         when {
-            error -> {
-                Text("No se pudieron cargar los datos.")
-                TextButton(onClick = { retry++ }) { Text("Reintentar") }
-            }
+            error && data == null -> EmptyContent("No hay ${kind.title.lowercase()} disponibles", Modifier.weight(1f).padding(bottom = bottomPadding))
             data == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-            visible.isEmpty() -> Text(if (data.isEmpty()) "Todavía no hay ${kind.title.lowercase()}." else "No hay elementos en este filtro.")
+            visible.isEmpty() -> EmptyContent(if (data.isEmpty()) "No hay ${kind.title.lowercase()} disponibles" else "No hay ${kind.title.lowercase()} disponibles en este filtro",
+                Modifier.weight(1f).padding(bottom = bottomPadding))
             else -> LazyColumn(
                 Modifier.weight(1f),
                 contentPadding = PaddingValues(top = 6.dp, bottom = bottomPadding + 16.dp),

@@ -1,5 +1,10 @@
 package me.globalscore.app.features.ranking
 
+import me.globalscore.app.ui.EmptyContent
+import me.globalscore.app.ui.RefreshNoticeHost
+
+import me.globalscore.app.ui.RefreshNotice
+
 import me.globalscore.app.features.plus.*
 
 import androidx.compose.foundation.BorderStroke
@@ -34,6 +39,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
+import globalscore.shared.generated.resources.huge_ranking
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -97,20 +104,30 @@ internal fun RankingScreen(
                 RankingSelector("Hall of Fame", hallOfFame, RankingIcon.Crown, onHallOfFame)
             }
         }
+        RefreshNoticeHost()
         if (hallOfFame) {
             HallOfFameScreen(database, bottomPadding, onOpenHistory) { selectedUserId = it }
             return
         }
 
         if (failed) {
-            Text("No se pudo actualizar la clasificación.", color = colors.primary)
-            TextButton(onClick = onRetry) { Text("Reintentar") }
+            RefreshNotice("No se pudo actualizar la clasificación.", onReload = onRetry)
         }
         if (table == null) {
             if (!failed) RankingSkeleton(bottomPadding)
+            else EmptyContent("No hay clasificaciones disponibles", Modifier.weight(1f).padding(bottom = bottomPadding))
             return
         }
 
+        if (table.entries.isEmpty()) {
+            Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+                Text("Clasificación", fontWeight = FontWeight.Bold, fontSize = 19.sp, color = colors.primary)
+                Text("${table.participants}/${table.registered} participantes", color = colors.primary)
+            }
+            EmptyContent(if (monthly) "No hay clasificaciones mensuales disponibles" else "No hay clasificaciones globales disponibles",
+                Modifier.weight(1f).padding(bottom = bottomPadding))
+            return
+        }
         key(monthly) {
             LazyColumn(
                 state = rememberLazyListState(),
@@ -125,9 +142,6 @@ internal fun RankingScreen(
                         Text("Clasificación", fontWeight = FontWeight.Bold, fontSize = 19.sp, color = colors.primary)
                         Text("${table.participants}/${table.registered} participantes", color = colors.primary)
                     }
-                }
-                if (table.entries.isEmpty()) {
-                    item { Text("Aún no hay jugadores con puntos en este período.", color = colors.primary) }
                 }
                 items(table.entries.drop(3), key = { it.id }) { entry -> RankingRow(entry) { selectedUserId = entry.id } }
             }

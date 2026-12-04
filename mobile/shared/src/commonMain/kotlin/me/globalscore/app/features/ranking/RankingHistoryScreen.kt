@@ -1,5 +1,10 @@
 package me.globalscore.app.features.ranking
 
+import me.globalscore.app.ui.EmptyContent
+import me.globalscore.app.ui.RefreshNoticeHost
+
+import me.globalscore.app.ui.RefreshNotice
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -58,10 +63,11 @@ internal fun RankingHistoryScreen(
         val available = months
         val current = available?.firstOrNull { it.key == selection } ?: available?.firstOrNull()
         HistoryHeader(current, available.orEmpty(), onBack) { selection = it.key }
+        RefreshNoticeHost()
         when {
             failedMonths -> ArchiveError("No se pudo cargar el historial.") { retryMonths++ }
             available == null -> ArchiveSkeleton()
-            available.isEmpty() -> Text("Aún no hay rankings mensuales archivados.")
+            available.isEmpty() -> EmptyContent("No hay rankings archivados disponibles")
             current != null -> {
                 key(current.year) {
                     LazyRow(
@@ -188,7 +194,7 @@ private fun ArchivedRows(repository: RankingRepository, month: ArchivedMonth, bo
     when {
         failed -> ArchiveError("No se pudo cargar el ranking de este mes.") { retry++ }
         entries == null -> ArchiveSkeleton()
-        entries.isEmpty() -> Text("Este mes no tiene posiciones archivadas.")
+        entries.isEmpty() -> EmptyContent("No hay clasificaciones disponibles este mes")
         else -> LazyColumn(
             contentPadding = PaddingValues(bottom = bottomPadding),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -200,8 +206,8 @@ private fun ArchivedRows(repository: RankingRepository, month: ArchivedMonth, bo
 
 @Composable
 private fun ArchiveError(message: String, retry: () -> Unit) {
-    Text(message, color = MaterialTheme.colorScheme.error)
-    TextButton(onClick = retry) { Text("Reintentar") }
+    RefreshNotice(message, onReload = retry)
+    EmptyContent("No hay rankings archivados disponibles")
 }
 
 @Composable

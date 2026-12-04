@@ -180,17 +180,14 @@ class OfflineSyncService {
       for (const prediction of pendingPredictions) {
         try {
           // Enviar predicción a Supabase
-          const { data, error } = await supabase
-            .from('predictions')
-            .insert({
-              match_id: prediction.match_id,
-              user_id: prediction.user_id,
-              home_score: prediction.home_score,
-              away_score: prediction.away_score,
-              predicted_advancing_team: prediction.predicted_advancing_team
-            })
-            .select()
-            .single();
+          const { data, error } = await supabase.rpc('save_match_prediction', {
+            p_match_id: prediction.match_id,
+            p_user_id: String(prediction.user_id),
+            p_insert_only: true,
+            p_home_score: prediction.home_score,
+            p_away_score: prediction.away_score,
+            p_advancing: prediction.predicted_advancing_team ?? null,
+          });
 
           if (error) throw error;
 
@@ -198,7 +195,7 @@ class OfflineSyncService {
           await this.markAsSynced(prediction.id);
           syncedCount++;
 
-          console.log('✅ [Offline] Predicción sincronizada:', data.id);
+          console.log('✅ [Offline] Predicción sincronizada:', data?.[0]?.id);
 
         } catch (error) {
           console.error('❌ [Offline] Error sincronizando predicción:', error);

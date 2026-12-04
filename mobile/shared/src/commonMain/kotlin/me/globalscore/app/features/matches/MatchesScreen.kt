@@ -1,5 +1,10 @@
 package me.globalscore.app.features.matches
 
+import me.globalscore.app.ui.EmptyContent
+import me.globalscore.app.ui.RefreshNoticeHost
+
+import me.globalscore.app.ui.RefreshNotice
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -87,7 +92,7 @@ internal fun MatchesScreen(
     var deadlineTick by remember { mutableStateOf(0) }
     LaunchedEffect(Unit) {
         while (true) {
-            delay(15_000)
+            delay(1_000)
             deadlineTick++
         }
     }
@@ -138,6 +143,7 @@ internal fun MatchesScreen(
                 }
             }
         }
+        RefreshNoticeHost()
         Row(
             Modifier.fillMaxWidth().padding(vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
@@ -166,7 +172,7 @@ internal fun MatchesScreen(
                 }
                 Text(
                     when {
-                        !plusAccessLoaded -> AnnotatedString("Verificando acceso Plus…")
+                        !plusAccessLoaded -> AnnotatedString(if (probabilityPreferenceError != null) "Acceso Plus pendiente de verificar" else "Verificando acceso Plus…")
                         !plusActive -> buildAnnotatedString {
                             append("Activa ")
                             withLink(LinkAnnotation.Clickable(
@@ -187,12 +193,7 @@ internal fun MatchesScreen(
             }
         }
         probabilityPreferenceError?.let { message ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(message, Modifier.weight(1f), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-                if (!probabilityToggleEnabled) {
-                    TextButton(onClick = onRetryProbabilityPreference) { Text("Reintentar") }
-                }
-            }
+            RefreshNotice(message, onReload = onRetryProbabilityPreference)
         }
         if (ordered.isEmpty()) {
             Box(
@@ -233,39 +234,7 @@ internal fun MatchesScreen(
 
 @Composable
 private fun EmptyMatches(filteredByLeague: Boolean) {
-    val primary = MaterialTheme.colorScheme.primary
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Canvas(Modifier.size(width = 96.dp, height = 72.dp)) {
-            val line = 1.5.dp.toPx()
-            val markings = primary.copy(alpha = 0.55f)
-            drawRect(primary.copy(alpha = 0.05f))
-            drawRect(
-                markings, Offset(line, line),
-                Size(size.width - line * 2, size.height - line * 2),
-                style = Stroke(line),
-            )
-            drawLine(markings, Offset(center.x, line), Offset(center.x, size.height - line), line)
-            drawCircle(markings, size.height * 0.16f, style = Stroke(line))
-            val areaWidth = size.width * 0.16f
-            val areaHeight = size.height * 0.46f
-            val areaTop = center.y - areaHeight / 2
-            drawRect(markings, Offset(line, areaTop), Size(areaWidth, areaHeight), style = Stroke(line))
-            drawRect(
-                markings, Offset(size.width - line - areaWidth, areaTop),
-                Size(areaWidth, areaHeight), style = Stroke(line),
-            )
-        }
-        Text(
-            if (filteredByLeague) "No hay partidos en esta liga" else "No hay partidos disponibles",
-            color = primary,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center,
-        )
-    }
+    EmptyContent(if (filteredByLeague) "No hay partidos en esta liga" else "No hay partidos disponibles")
 }
 
 @Composable
@@ -368,10 +337,27 @@ private fun MatchCard(
                 match.homeProbability, draft.away, canEdit, Modifier.padding(bottom = 4.dp),
                 draft.advancing == "away", advancingAction("away")) { update(draft.copy(away = it)) }
             HorizontalDivider(color = colors.primary.copy(alpha = 0.22f))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                Text(match.time, fontSize = 11.sp, lineHeight = 14.sp)
-                Text("|", color = colors.primary, fontSize = 11.sp, lineHeight = 14.sp)
-                Text(match.date, fontSize = 11.sp, lineHeight = 14.sp)
+            val deadline = match.deadlineInstant()?.toLocalDateTime(TimeZone.of("America/Bogota"))
+            val closingTime = deadline?.time?.toString()?.take(5) ?: "—"
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.semantics(mergeDescendants = true) {
+                    contentDescription = "Cierre de pronósticos: ${deadline?.date ?: ""} $closingTime"
+                }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Canvas(Modifier.size(11.dp)) {
+                        val stroke = 1.dp.toPx()
+                        drawCircle(colors.primary, radius = size.minDimension / 2 - stroke, style = Stroke(stroke))
+                        drawLine(colors.primary, center, Offset(center.x, size.height * 0.25f), stroke)
+                        drawLine(colors.primary, center, Offset(size.width * 0.7f, center.y), stroke)
+                    }
+                    Text(closingTime, fontSize = 11.sp, lineHeight = 14.sp)
+                }
+                Text("|", color = colors.primary, fontSize = 11.sp)
+                Text(match.time, Modifier.semantics { contentDescription = "Inicio del partido: ${match.time}" },
+                    fontSize = 11.sp, lineHeight = 14.sp)
+                Text("|", color = colors.primary, fontSize = 11.sp)
+                Text(match.date, Modifier.semantics { contentDescription = "Fecha del partido: ${match.date}" },
+                    fontSize = 11.sp, lineHeight = 14.sp)
             }
             if (failed && !closed) {
                 TextButton(onClick = { update(draft) }) { Text("Reintentar guardado") }

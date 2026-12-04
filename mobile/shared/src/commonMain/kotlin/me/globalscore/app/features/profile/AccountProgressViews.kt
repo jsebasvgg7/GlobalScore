@@ -1,5 +1,8 @@
 package me.globalscore.app.features.profile
 
+import me.globalscore.app.ui.EmptyContent
+import me.globalscore.app.ui.RefreshNoticeHost
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -94,7 +97,7 @@ internal fun AccountAchievements(progress: AccountProgress) {
         }
     }
     if (progress.catalog.isEmpty()) {
-        Text("Aún no hay logros disponibles.", color = colors.primary)
+        EmptyContent("No hay logros disponibles")
     }
     val groups = progress.catalog.groupBy { achievement ->
         when ((achievement.text("category") ?: achievement.text("requirement_type"))?.lowercase()) {
@@ -133,7 +136,7 @@ internal fun AccountTitles(titles: List<JsonObject>) {
         }
     }
     Text("Títulos desbloqueados · ${titles.size}", color = colors.primary, style = MaterialTheme.typography.titleMedium)
-    if (titles.isEmpty()) Text("Aún no tienes títulos.", color = colors.primary)
+    if (titles.isEmpty()) EmptyContent("No hay títulos disponibles")
     titles.asReversed().forEach { title ->
         val accent = titleAccent(title, colors.primary)
         ProgressCard(accent = accent) {
@@ -228,6 +231,7 @@ internal fun AccountProgressHeader(title: String, onBack: () -> Unit) {
             color = colors.primary, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
         )
     }
+    RefreshNoticeHost()
 }
 
 @Composable
@@ -310,9 +314,7 @@ internal fun AccountChampionshipHistory(
     val colors = MaterialTheme.colorScheme
     Text(label, Modifier.padding(top = 8.dp), color = colors.primary, style = MaterialTheme.typography.titleMedium)
     if (entries.isEmpty()) {
-        ProgressCard {
-            Text(emptyLabel, Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium)
-        }
+        EmptyContent(emptyLabel)
     }
     entries.forEachIndexed { index, entry ->
         ProgressCard {

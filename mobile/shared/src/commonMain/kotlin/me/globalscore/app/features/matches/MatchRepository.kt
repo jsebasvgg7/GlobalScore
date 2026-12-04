@@ -6,11 +6,9 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.postgrest.query.Columns
 import kotlinx.serialization.json.*
-import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toInstant
 import kotlin.time.Clock
 import kotlin.time.Instant
+import kotlin.time.Duration.Companion.minutes
 
 internal data class Match(
     val id: String,
@@ -27,13 +25,16 @@ internal data class Match(
     val awayProbability: Int?,
     val deadline: String?,
     val knockout: Boolean,
+    val kickoff: String? = null,
+    val plusUntil: Instant? = null,
 ) {
-    fun deadlineInstant(): Instant? = deadline?.let { value ->
-        runCatching { Instant.parse(value) }.getOrNull()
-            ?: runCatching { LocalDateTime.parse(value).toInstant(TimeZone.currentSystemDefault()) }.getOrNull()
+    fun deadlineInstant(now: Instant = Clock.System.now()): Instant? {
+        val start = kickoff?.let { runCatching { Instant.parse(it) }.getOrNull() } ?: return null
+        return if (plusUntil?.let { it > now } == true) start else start - 30.minutes
     }
 
-    fun isClosed(): Boolean = deadline != null && (deadlineInstant()?.let { Clock.System.now() >= it } ?: true)
+    fun isClosed(now: Instant = Clock.System.now()): Boolean = deadlineInstant(now)?.let { now >= it } ?: true
+
 }
 
 internal data class Prediction(val home: Int, val away: Int, val advancing: String?)
@@ -85,7 +86,7 @@ internal class MatchRepository(private val client: SupabaseClient) {
             ?: error("Tu cuenta todavía no tiene un perfil de GlobalScore.")
         val userId = requireNotNull(user.string("id"))
         val matches = readPages { start, end ->
-            client.from("matches").select(Columns.list("id", "league", "home_team", "away_team", "time", "date", "home_team_logo_url", "away_team_logo_url", "league_logo_url", "deadline", "is_knockout")) {
+            client.from("matches").select(Columns.list("id", "league", "home_team", "away_team", "time", "date", "home_team_logo_url", "away_team_logo_url", "league_logo_url", "deadline", "is_knockout", "kickoff_at")) {
                 filter { eq("status", "pending") }
                 order("id", Order.ASCENDING)
                 range(start, end)
@@ -105,6 +106,7 @@ internal class MatchRepository(private val client: SupabaseClient) {
                 drawProbability = null,
                 awayProbability = null,
                 deadline = row.string("deadline"),
+                kickoff = row.string("kickoff_at"),
                 knockout = row.string("is_knockout") == "true",
             )
         }.sortedWith(compareBy(Match::date, Match::time))
@@ -129,26 +131,13 @@ internal class MatchRepository(private val client: SupabaseClient) {
     }
 
     suspend fun save(userId: String, match: Match, prediction: Prediction) {
-        check(!match.isClosed()) { "El plazo para pronosticar terminó." }
-        val pending = client.from("matches").select(Columns.list("id", "deadline")) {
-            filter {
-                eq("id", match.id)
-                eq("status", "pending")
-            }
-            limit(1)
-        }.decodeList<JsonObject>().firstOrNull()
-        check(pending != null && !match.copy(deadline = pending.string("deadline")).isClosed()) {
-            "El plazo para pronosticar terminó."
-        }
-        client.from("predictions").upsert(buildJsonObject {
-            put("match_id", match.id)
-            put("user_id", userId)
-            put("home_score", prediction.home)
-            put("away_score", prediction.away)
-            if (match.knockout) put("predicted_advancing_team", prediction.advancing)
-        }) {
-            onConflict = "match_id,user_id"
-        }
+        client.postgrest.rpc("save_match_prediction", buildJsonObject {
+            put("p_match_id", match.id)
+            put("p_user_id", userId)
+            put("p_home_score", prediction.home)
+            put("p_away_score", prediction.away)
+            put("p_advancing", prediction.advancing?.let(::JsonPrimitive) ?: JsonNull)
+        })
     }
 
     private suspend fun readPages(

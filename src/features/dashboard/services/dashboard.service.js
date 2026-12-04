@@ -37,12 +37,13 @@ export const fetchPendingMatches = async () => {
  * @returns {Array} Datos de la predicción guardada.
  */
 export const upsertMatchPrediction = async (predictionData) => {
-    const { data, error } = await supabase
-        .from('predictions')
-        .upsert(predictionData, {
-            onConflict: 'match_id,user_id'
-        })
-        .select();
+    const { data, error } = await supabase.rpc('save_match_prediction', {
+        p_match_id: predictionData.match_id,
+            p_user_id: String(predictionData.user_id),
+        p_home_score: predictionData.home_score,
+        p_away_score: predictionData.away_score,
+        p_advancing: predictionData.predicted_advancing_team ?? null,
+    });
 
     if (error) throw error;
     return data;

@@ -1,5 +1,9 @@
 package me.globalscore.app.features.notes
 
+import me.globalscore.app.ui.EmptyContent
+
+import me.globalscore.app.ui.RefreshNotice
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -120,19 +124,18 @@ internal fun NotesScreen(
                     modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                 )
                 error?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error)
-                    TextButton(onClick = { retry++ }) { Text("Reintentar") }
+                    RefreshNotice(it, busy) { retry++ }
                 }
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 val visible = notes.filter { it.title.contains(query, true) || it.content.contains(query, true) }
-                LazyColumn(
+                if (!busy && visible.isEmpty()) {
+                    EmptyContent(if (query.isBlank()) "No hay notas disponibles" else "No hay notas que coincidan con la búsqueda",
+                        Modifier.weight(1f).padding(bottom = bottomPadding))
+                } else LazyColumn(
                     Modifier.weight(1f).fillMaxWidth(),
                     contentPadding = PaddingValues(top = 10.dp, bottom = bottomPadding),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    if (!busy && error == null && visible.isEmpty()) {
-                        item { Text(if (query.isBlank()) "Aún no tienes notas." else "No se encontraron notas.") }
-                    }
                     val (pinned, others) = visible.partition { it.pinned }
                     for ((label, group) in listOf("Fijadas" to pinned, "Notas" to others)) {
                         if (group.isNotEmpty()) {

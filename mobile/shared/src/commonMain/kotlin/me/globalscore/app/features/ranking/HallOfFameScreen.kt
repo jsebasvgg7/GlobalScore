@@ -1,5 +1,9 @@
 package me.globalscore.app.features.ranking
 
+import me.globalscore.app.ui.EmptyContent
+
+import me.globalscore.app.ui.RefreshNotice
+
 import me.globalscore.app.features.plus.*
 import kotlinx.coroutines.delay
 
@@ -66,6 +70,7 @@ internal fun HallOfFameScreen(database: SupabaseClient, bottomPadding: Dp, onOpe
 
     val colors = MaterialTheme.colorScheme
     val rows = champions
+    if (failed) RefreshNotice("No se pudo cargar el Salón de la Fama.") { refresh++ }
     LazyColumn(
         contentPadding = PaddingValues(bottom = bottomPadding + 12.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp),
@@ -93,8 +98,7 @@ internal fun HallOfFameScreen(database: SupabaseClient, bottomPadding: Dp, onOpe
         }
         when {
             failed -> item {
-                Text("No se pudo cargar el Salón de la Fama.", color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = { refresh++ }) { Text("Reintentar") }
+                EmptyContent("No hay campeones disponibles", Modifier.fillParentMaxHeight(0.7f))
             }
             rows == null -> {
                 item { HallChampionSkeleton(featured = true) }
@@ -114,7 +118,7 @@ internal fun HallOfFameScreen(database: SupabaseClient, bottomPadding: Dp, onOpe
                     )
                 }
             }
-            rows.isEmpty() -> item { Text("Aún no hay campeones en este historial.", color = colors.primary) }
+            rows.isEmpty() -> item { EmptyContent("No hay campeones disponibles", Modifier.fillParentMaxHeight(0.7f)) }
             else -> {
                 itemsIndexed(rows, key = { _, champion -> champion.id }) { index, champion ->
                     ChampionCard(champion, index, monthly, expandedId == champion.id, onSelect = { onSelect(champion.id) }) {

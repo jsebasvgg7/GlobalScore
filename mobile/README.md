@@ -32,9 +32,8 @@ The home header opens a native plans preview. The verification icon stays center
 and its small PLUS badge sits at the top right. Theme selection remains in Profile.
 The plans page follows the designer's violet layout, with a monthly/annual switch,
 a translucent outlined price card, and no bottom navigation. The back arrow returns
-to the previous screen, and bottom spacing respects the system safe area. It lists
-match analysis/probabilities and personalized names/profile borders as the two
-benefits. Profile cosmetics require the third migration described below.
+to the previous screen, and bottom spacing respects the system safe area. It lists match analysis/probabilities, personalized names/profile borders,
+and match predictions until kickoff (Free closes 30 minutes earlier). Profile cosmetics require the third migration described below.
 The page offers monthly and annual selection with proposed launch prices of
 US$4.99/month and US$49.99/year. These are preview copy, not live store prices.
 
@@ -114,3 +113,30 @@ NODE_OPTIONS=--max-old-space-size=6144 ./gradlew :shared:jsBrowserDistribution -
 
 Copy the production distribution into `public/native/` before building/publishing
 the React site; its output is served as static files and is not rebuilt by Vite.
+
+### Match prediction deadlines
+
+`supabase/migrations/202612030001_plus_prediction_deadlines.sql` adds `matches.kickoff_at`
+and the authenticated `save_match_prediction` RPC. Free closes 30 minutes before
+kickoff; active Plus closes at kickoff. The server checks ownership, the expected
+profile ID and actual server time on every write. Expired or revoked Plus uses the
+Free deadline without deleting existing predictions. Offline inserts cannot
+replace an existing prediction and are checked when they reach the server.
+
+The admin uses Colombia time (`America/Bogota`, UTC−5). The migration derives
+kickoff from existing `date` and `time`, then derives the Free `deadline`.
+Review those existing values before applying it. It aborts if pending matches
+have no valid kickoff. Existing predictions and earned points are not backfilled.
+
+Production activation requires an audit of the actual matches/predictions schema,
+RLS and triggers, which are not fully versioned here. The security-definer RPC
+checks ownership and deadlines independently of legacy deadline RLS. Any other
+existing restrictions must be preserved when reconciling that audit; legacy
+triggers may also need adjustment. No remote migration was applied by this change.
+Apply the reviewed migration after the previous Plus migrations and coordinate
+it with the updated web/mobile clients. These clients require the new column/RPC.
+
+Local checks: `python3 supabase/tests/prediction_deadlines_test.py`,
+`node src/shared/utils/tests/predictionDeadline.test.js`, and from `mobile/`,
+`./gradlew :androidApp:assembleDebug :shared:testAndroidHostTest`.
+The PostgreSQL check uses a temporary local cluster and never connects remotely.

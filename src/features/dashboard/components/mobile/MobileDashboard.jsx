@@ -1,3 +1,4 @@
+import { useMatchDeadline } from '@/shared/hooks/useMatchDeadline';
 import React, { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { BookOpen, Target, ChevronRight } from "lucide-react";
@@ -229,10 +230,8 @@ function FullWidthAwardCard({ award, userPrediction, variant = "hero" }) {
 }
 
 function NextMatchBanner({ match, currentUser, onOpen }) {
+  const { closed: isExp } = useMatchDeadline(match);
   if (!match) return <NoMatchBanner />;
-  const now = new Date();
-  const deadline = match.deadline ? new Date(match.deadline) : null;
-  const isExp = deadline && now >= deadline;
   const isLive = match.status === "live";
   const leagueLabel = (match.league || "LIGA").toUpperCase();
 

@@ -254,16 +254,21 @@ internal fun AuthScreen(
                 }
             }
         } else if (profileFailed) {
-            Box(Modifier.fillMaxSize().safeContentPadding(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("No se pudo cargar tu perfil.")
-                    TextButton(onClick = { retry++ }) { Text("Reintentar") }
-                    TextButton(enabled = !busy, onClick = {
-                        submit({ "No se pudo cerrar la sesión." }) { signOut() }
-                    }) { Text("Cerrar sesión") }
-                    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                }
-            }
+            AuthFailureScreen(
+                dark = dark,
+                title = "¡Fuera de juego!",
+                description = "Conéctate a internet para volver a la cancha.",
+                busy = busy,
+                error = error,
+                onRetry = { retry++ },
+                onSignOut = {
+                    submit({ "No se pudo cerrar la sesión." }) {
+                        client.clearSession()
+                        onPushOpened()
+                        navigate(AuthPage.Login)
+                    }
+                },
+            )
         } else {
             TrophyLoading(dark, loadingStartedAt)
         }
@@ -271,18 +276,23 @@ internal fun AuthScreen(
     }
 
     if (status is SessionStatus.RefreshFailure && client != null) {
-        Box(
-            Modifier.fillMaxSize().background(Color.White).safeContentPadding().padding(24.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("No se pudo renovar tu sesión. Comprueba la conexión e inténtalo de nuevo.")
-                TextButton(enabled = !busy, onClick = {
-                    submit({ "No se pudo recuperar la sesión." }) { client.loadFromStorage() }
-                }) { Text("Reintentar") }
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            }
-        }
+        AuthFailureScreen(
+            dark = dark,
+            title = "¡Fuera de juego!",
+            description = "Conéctate a internet para volver a la cancha.",
+            busy = busy,
+            error = error,
+            onRetry = {
+                submit({ "No se pudo recuperar la sesión." }) { client.loadFromStorage() }
+            },
+            onSignOut = {
+                submit({ "No se pudo cerrar la sesión." }) {
+                    client.clearSession()
+                    onPushOpened()
+                    navigate(AuthPage.Login)
+                }
+            },
+        )
         return
     }
 
@@ -291,24 +301,7 @@ internal fun AuthScreen(
         return
     }
 
-    val font = FontFamily(Font(Res.font.elms_regular), Font(Res.font.elms_bold, FontWeight.Bold))
-    val typography = Typography().let {
-        it.copy(
-            bodyLarge = it.bodyLarge.copy(fontFamily = font),
-            bodyMedium = it.bodyMedium.copy(fontFamily = font),
-            labelLarge = it.labelLarge.copy(fontFamily = font),
-            headlineMedium = it.headlineMedium.copy(fontFamily = font, fontWeight = FontWeight.Bold),
-            titleLarge = it.titleLarge.copy(fontFamily = font, fontWeight = FontWeight.Bold),
-        )
-    }
-    val palette = if (dark) darkColorScheme(
-        primary = Color(0xFFB9AAFF), background = Color(0xFF151024), surface = Color(0xFF201A34),
-        onSurface = Color(0xFFEDE7FF), onSurfaceVariant = Color(0xFFD5CAE9), outline = Color(0xFF827496),
-    ) else lightColorScheme(
-        primary = Color(0xFF664AF8), background = Color.White, surface = Color.White,
-        onSurface = Color(0xFF252525), onSurfaceVariant = Color(0xFF636363), outline = Color(0xFFD5D3DA),
-    )
-    MaterialTheme(colorScheme = palette, typography = typography) {
+    AuthTheme(dark) {
         Surface(Modifier.fillMaxSize()) {
             Crossfade(page) { current ->
                 BoxWithConstraints(
@@ -456,10 +449,10 @@ internal fun AuthScreen(
                                     }
                                 }
                                 if (client == null) {
-                                    Text("Falta configurar el acceso a GlobalScore.", color = palette.error)
+                                    Text("Falta configurar el acceso a GlobalScore.", color = MaterialTheme.colorScheme.error)
                                 }
                                 notice?.let { Text(it, textAlign = TextAlign.Center) }
-                                error?.let { Text(it, color = palette.error, textAlign = TextAlign.Center) }
+                                error?.let { Text(it, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center) }
                                 if (register || recovery) Spacer(Modifier.weight(1f))
                                 Row(
                                     Modifier.fillMaxWidth(),
@@ -467,7 +460,7 @@ internal fun AuthScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(if (register) "¿Ya tienes cuenta?" else if (recovery) "¿La recuerdas?" else "¿Sin cuenta?",
-                                        color = palette.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                                     TextButton(
                                         enabled = !busy,
                                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
@@ -483,6 +476,107 @@ internal fun AuthScreen(
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AuthTheme(dark: Boolean, content: @Composable () -> Unit) {
+    val font = FontFamily(Font(Res.font.elms_regular), Font(Res.font.elms_bold, FontWeight.Bold))
+    val typography = Typography().let {
+        it.copy(
+            bodyLarge = it.bodyLarge.copy(fontFamily = font),
+            bodyMedium = it.bodyMedium.copy(fontFamily = font),
+            labelLarge = it.labelLarge.copy(fontFamily = font),
+            headlineMedium = it.headlineMedium.copy(fontFamily = font, fontWeight = FontWeight.Bold),
+            titleLarge = it.titleLarge.copy(fontFamily = font, fontWeight = FontWeight.Bold),
+        )
+    }
+    val palette = if (dark) darkColorScheme(
+        primary = Color(0xFFB9AAFF), background = Color(0xFF151024), surface = Color(0xFF201A34),
+        onSurface = Color(0xFFEDE7FF), onSurfaceVariant = Color(0xFFD5CAE9), outline = Color(0xFF827496),
+    ) else lightColorScheme(
+        primary = Color(0xFF664AF8), background = Color.White, surface = Color.White,
+        onSurface = Color(0xFF252525), onSurfaceVariant = Color(0xFF636363), outline = Color(0xFFD5D3DA),
+    )
+    MaterialTheme(colorScheme = palette, typography = typography, content = content)
+}
+
+@Composable
+private fun AuthFailureScreen(
+    dark: Boolean,
+    title: String,
+    description: String,
+    busy: Boolean,
+    error: String?,
+    onRetry: () -> Unit,
+    onSignOut: (() -> Unit)? = null,
+) {
+    AuthTheme(dark) {
+        val colors = MaterialTheme.colorScheme
+        Surface(Modifier.fillMaxSize(), color = colors.background) {
+            BoxWithConstraints(Modifier.fillMaxSize().safeContentPadding()) {
+                val viewport = maxHeight
+                val compact = viewport < 650.dp
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                        .heightIn(min = viewport).padding(horizontal = 26.dp, vertical = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Image(painterResource(Res.drawable.globalscore_brand), null, Modifier.size(30.dp))
+                        Text("GLOBALSCORE", color = colors.onSurface, fontWeight = FontWeight.Bold,
+                            fontSize = 17.sp)
+                    }
+                    Spacer(Modifier.weight(1f).heightIn(min = 20.dp))
+                    Image(
+                        painterResource(Res.drawable.auth_offline), null,
+                        Modifier.widthIn(max = 300.dp).fillMaxWidth()
+                            .height((viewport * 0.32f).coerceIn(140.dp, 280.dp)),
+                        contentScale = ContentScale.Fit,
+                    )
+                    Spacer(Modifier.weight(1f).heightIn(min = 24.dp))
+                    Column(
+                        Modifier.widthIn(max = 340.dp).fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(title, style = MaterialTheme.typography.headlineMedium,
+                            color = colors.onSurface, textAlign = TextAlign.Center,
+                            fontSize = 31.sp, lineHeight = 36.sp)
+                        Spacer(Modifier.height(14.dp))
+                        Text(description, color = colors.onSurfaceVariant, textAlign = TextAlign.Center,
+                            fontSize = 17.sp, lineHeight = 22.sp)
+                        Spacer(Modifier.height(if (compact) 24.dp else 36.dp))
+                        Button(
+                            enabled = !busy, onClick = onRetry,
+                            modifier = Modifier.fillMaxWidth(0.82f).heightIn(min = 48.dp),
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF664AF8), contentColor = Color.White),
+                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp),
+                        ) { Text(if (busy) "Procesando…" else "Reintentar", fontSize = 16.sp) }
+                        if (onSignOut != null) {
+                            Row(Modifier.fillMaxWidth(0.82f).padding(horizontal = 16.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                                HorizontalDivider(Modifier.weight(1f), color = colors.outline.copy(alpha = 0.5f))
+                                Text("o", color = colors.onSurfaceVariant)
+                                HorizontalDivider(Modifier.weight(1f), color = colors.outline.copy(alpha = 0.5f))
+                            }
+                            OutlinedButton(
+                                enabled = !busy, onClick = onSignOut,
+                                modifier = Modifier.fillMaxWidth(0.82f).heightIn(min = 48.dp),
+                                shape = CircleShape, border = BorderStroke(1.dp, colors.outline),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onSurface),
+                            ) { Text("Cerrar sesión", fontSize = 16.sp) }
+                        }
+                        error?.let {
+                            Text(it, Modifier.padding(top = 12.dp), color = colors.error, textAlign = TextAlign.Center)
+                        }
+                    }
+                    Spacer(Modifier.height(24.dp))
                 }
             }
         }

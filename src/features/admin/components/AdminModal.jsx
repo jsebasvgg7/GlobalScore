@@ -1,3 +1,4 @@
+import { matchKickoff, predictionDeadline } from '@/shared/utils/predictionDeadline';
 import React, { useState } from "react";
 import { X, Plus, Calendar, Clock, Shield, Zap, Home, Plane } from "lucide-react";
 import { getLogoUrlByTeamName, getLeagueLogoUrlDirect, resolveLeagueLogoUrl } from "@/shared/utils/logoHelper.js";
@@ -16,12 +17,13 @@ export default function AdminModal({ onAdd, onClose }) {
     away_team_logo: "✈️",
     date: "",
     time: "",
-    deadLine: "",
-    deadLine_time: "",
     is_knockout: false,
   });
   const previewLogoUrl = resolveLeagueLogoUrl(form.league, theme, form.league_logo_url);
   const [sending, setSending] = useState(false);
+  const kickoff = matchKickoff(form.date, form.time);
+  const freeClose = kickoff ? predictionDeadline({ kickoff_at: kickoff.toISOString() }) : null;
+  const formatClose = (value) => value?.toLocaleString('es-CO', { timeZone: 'America/Bogota', dateStyle: 'short', timeStyle: 'short' }) || 'Selecciona fecha y hora';
 
   const handleChange = async (e) => {
     const { name, value, type, checked } = e.target;
@@ -72,13 +74,13 @@ export default function AdminModal({ onAdd, onClose }) {
   };
 
   const submit = async () => {
-    if (!form.id || !form.home_team || !form.away_team || !form.date || !form.time || !form.deadLine || !form.deadLine_time) {
+    if (!form.id || !form.home_team || !form.away_team || !form.date || !form.time || !kickoff) {
       alert("Todos los campos son obligatorios");
       return;
     }
     setSending(true);
     try {
-      const deadlineISO = `${form.deadLine}T${form.deadLine_time}:00`;
+      if (!kickoff) throw new Error('La fecha u hora no es válida');
       const homeLogoUrl = await getLogoUrlByTeamName(supabase, form.home_team, form.league);
       const awayLogoUrl = await getLogoUrlByTeamName(supabase, form.away_team, form.league);
       const leagueLogoUrl = getLeagueLogoUrlDirect(form.league);
@@ -95,7 +97,8 @@ export default function AdminModal({ onAdd, onClose }) {
         league_logo_url: leagueLogoUrl,
         date: form.date,
         time: form.time,
-        deadline: deadlineISO,
+        kickoff_at: kickoff.toISOString(),
+        deadline: freeClose.toISOString(),
         status: "pending",
         is_knockout: form.is_knockout,
       };
@@ -278,40 +281,11 @@ export default function AdminModal({ onAdd, onClose }) {
             </div>
           </div>
 
-          {/* Sección: Límite predicciones */}
-          <div className="am2-section-title">
-            <Clock size={13} />
-            Límite de Predicciones
-          </div>
+          <div className="am2-section-title">Cierres automáticos · hora de Colombia (UTC−5)</div>
           <div className="am2-row-2">
-            <div className="am2-field">
-              <label className="am2-label">
-                Fecha Límite <span className="am2-req">*</span>
-              </label>
-              <input
-                className="am2-input"
-                name="deadLine"
-                type="date"
-                value={form.deadLine}
-                onChange={handleChange}
-              />
-            </div>
-            <div className="am2-field">
-              <label className="am2-label">
-                Hora Límite <span className="am2-req">*</span>
-              </label>
-              <input
-                className="am2-input"
-                name="deadLine_time"
-                type="time"
-                value={form.deadLine_time}
-                onChange={handleChange}
-              />
-            </div>
+            <div className="am2-field"><label className="am2-label">Gratis · 30 minutos antes</label><output className="am2-hint">{formatClose(freeClose)}</output></div>
+            <div className="am2-field"><label className="am2-label">Plus · al inicio</label><output className="am2-hint">{formatClose(kickoff)}</output></div>
           </div>
-          <span className="am2-hint" style={{ marginTop: '-8px', display: 'block' }}>
-            Fecha y hora hasta la cual se pueden hacer predicciones
-          </span>
         </div>
 
         {/* ── Footer ── */}

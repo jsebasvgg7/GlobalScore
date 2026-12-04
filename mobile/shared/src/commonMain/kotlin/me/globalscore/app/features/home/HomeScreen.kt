@@ -1,5 +1,11 @@
 package me.globalscore.app.features.home
 
+import me.globalscore.app.ui.EmptyContent
+import me.globalscore.app.ui.RefreshNoticeHost
+import me.globalscore.app.ui.RefreshNoticeScope
+
+import me.globalscore.app.ui.RefreshNotice
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -279,7 +285,7 @@ internal fun HomeScreen(
         }
     }
     LaunchedEffect(repository, authId, preferenceUserId, screen, lifecycleState) {
-        if (screen == "Partidos" && lifecycleState == Lifecycle.State.RESUMED) {
+        if (screen in listOf("Partidos", "Inicio") && lifecycleState == Lifecycle.State.RESUMED) {
             while (true) {
                 refreshProbabilityPreference()
                 delay(60_000)
@@ -405,197 +411,206 @@ internal fun HomeScreen(
                 label = "Cambio de pantalla",
             ) { page ->
                 screenState.SaveableStateProvider(page) {
-                    Box(
-                        Modifier.fillMaxSize()
-                            .background(if (page == "Plus") plusBackgroundColor(dark) else palette.background)
-                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
-                        contentAlignment = Alignment.TopCenter,
+                    RefreshNoticeScope(
+                        message = if (loadFailed) "No se pudo actualizar. Se muestran los últimos datos." else null,
+                        loading = dashboardLoading,
+                        onReload = { refreshDashboard(force = true) },
                     ) {
-                        Column(Modifier.widthIn(max = 560.dp).fillMaxSize().padding(horizontal = if (page == "Plus") 0.dp else 20.dp)) {
-                            val data = dashboard
-                            if (page !in listOf("Partidos", "Ligas", "Premios", "Perfil", "Notificaciones", "Historial de rankings", "Mis notas", "Plus")) {
-                                HomeHeader(data?.name ?: "GlobalScore", data?.avatar, identityStyle,
-                                    onPlus = openPlus, onNotifications = openNotifications,
-                                    onProfile = openProfile)
-                            }
-                            if (page != "Plus") Spacer(Modifier.height(8.dp))
-                            if (data != null && (page == "Inicio" || page == "Partidos") && loadFailed) {
-                                Text("No se pudo actualizar. Se muestran los últimos datos.", color = palette.error)
-                            }
-                            when (page) {
-                                "Plus" -> PlusScreen(Modifier.weight(1f), dark = dark, bottomPadding = bottomInset, onClose = { screen = plusOrigin })
-                                "Inicio", "Partidos" -> PullToRefreshBox(
-                                    isRefreshing = dashboardLoading || (page == "Inicio" && rankingLoading),
-                                    onRefresh = {
-                                        refreshDashboard(force = true)
-                                        if (page == "Partidos") refreshProbabilityPreference()
-                                        if (page == "Inicio") refreshRanking(force = true)
-                                    },
-                                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                                ) {
-                                    when {
-                                        loadFailed && data == null -> Column {
-                                            Text("No se pudieron cargar los datos de GlobalScore.")
-                                            TextButton(onClick = { refreshDashboard(force = true) }) { Text("Reintentar") }
-                                        }
-                                        data == null -> Unit
-                                        page == "Inicio" -> HomeContent(
-                                            Modifier.fillMaxSize().verticalScroll(homeScroll).padding(bottom = navigationClearance),
-                                            data,
-                                            dark = dark,
-                                            monthlyRank = rankings?.monthly?.entries?.firstOrNull { it.id == data.userId }?.position,
-                                            rankingLoaded = rankings != null,
-                                            openMatches = openMatches,
-                                            onSection = {
-                                                if (it == "Ranking") {
-                                                    monthlyRanking = true
-                                                    hallOfFame = false
-                                                }
-                                                if (it == "Puntos") {
-                                                    statsRangeName = StatsRange.Month.name
-                                                    screen = "Estadísticas"
-                                                } else {
-                                                    screen = it
-                                                }
-                                            },
-                                        )
-                                        else -> MatchesScreen(
-                                            modifier = Modifier.fillMaxSize(),
-                                            dashboard = data.copy(matches = data.matches.map { match ->
-                                                val probabilities = plusProbabilities[match.id].takeIf { plusActive }
-                                                match.copy(homeProbability = probabilities?.first, drawProbability = probabilities?.second, awayProbability = probabilities?.third)
-                                            }),
-                                            selectedMatch = selectedMatch,
-                                            onBack = { screen = "Inicio" },
-                                            autosave = autosave,
-                                            bottomPadding = navigationClearance,
-                                            probabilities = plusActive && showProbabilities == true,
-                                            probabilityToggleEnabled = plusActive && showProbabilities != null && !probabilityPreferenceBusy,
-                                            plusActive = plusActive,
-                                            plusAccessLoaded = plusAccessLoaded,
-                                            onOpenPlus = openPlus,
-                                            probabilityPreferenceError = probabilityPreferenceError,
-                                            onRetryProbabilityPreference = ::refreshProbabilityPreference,
-                                            onProbabilityChange = ::saveProbabilityPreference,
-                                        )
-                                    }
+                        Box(
+                            Modifier.fillMaxSize()
+                                .background(if (page == "Plus") plusBackgroundColor(dark) else palette.background)
+                                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+                            contentAlignment = Alignment.TopCenter,
+                        ) {
+                            Column(Modifier.widthIn(max = 560.dp).fillMaxSize().padding(horizontal = if (page == "Plus") 0.dp else 20.dp)) {
+                                val data = dashboard?.let { current ->
+                                    current.copy(matches = current.matches.map { it.copy(plusUntil = plusExpiry.takeIf { plusAccessLoaded }) })
                                 }
-                                "Ranking" -> PullToRefreshBox(
-                                    isRefreshing = !hallOfFame && rankingLoading,
-                                    onRefresh = { if (!hallOfFame) refreshRanking(force = true) },
-                                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                                ) {
-                                    RankingScreen(
-                                        modifier = Modifier.fillMaxSize(),
-                                        table = rankings?.let { if (monthlyRanking) it.monthly else it.global },
-                                        monthly = monthlyRanking,
-                                        onPeriodChange = {
-                                            monthlyRanking = it
-                                            hallOfFame = false
+                                if (page !in listOf("Partidos", "Ligas", "Premios", "Perfil", "Notificaciones", "Historial de rankings", "Mis notas", "Plus")) {
+                                    HomeHeader(data?.name ?: "GlobalScore", data?.avatar, identityStyle,
+                                        onPlus = openPlus, onNotifications = openNotifications,
+                                        onProfile = openProfile)
+                                }
+                                if (page != "Plus") Spacer(Modifier.height(8.dp))
+                                if (page == "Inicio") RefreshNoticeHost()
+                                when (page) {
+                                    "Plus" -> PlusScreen(Modifier.weight(1f), dark = dark, bottomPadding = bottomInset, onClose = { screen = plusOrigin })
+                                    "Inicio", "Partidos" -> PullToRefreshBox(
+                                        isRefreshing = dashboardLoading || (page == "Inicio" && rankingLoading),
+                                        onRefresh = {
+                                            refreshDashboard(force = true)
+                                            if (page == "Partidos") refreshProbabilityPreference()
+                                            if (page == "Inicio") refreshRanking(force = true)
                                         },
-                                        failed = rankingFailed,
-                                        onRetry = { refreshRanking(force = true) },
-                                        bottomPadding = navigationClearance,
-                                        database = database,
-                                        hallOfFame = hallOfFame,
-                                        onHallOfFame = { hallOfFame = true },
-                                        onOpenHistory = { screen = "Historial de rankings" },
-                                    )
-                                }
-                                "Historial de rankings" -> RankingHistoryScreen(
-                                    modifier = Modifier.weight(1f),
-                                    repository = rankingRepository,
-                                    bottomPadding = navigationClearance,
-                                    onBack = { screen = "Ranking" },
-                                )
-                                "Ligas", "Premios" -> {
-                                    if (data != null) {
-                                        CompetitionScreen(
-                                            database = database,
-                                            userId = data.userId,
-                                            kind = if (page == "Ligas") CompetitionKind.League else CompetitionKind.Award,
-                                            bottomPadding = navigationClearance,
-                                            onBack = { screen = "Inicio" },
-                                        )
-                                    } else {
-                                        Text("No se pudieron cargar los datos de GlobalScore.")
-                                        TextButton(onClick = { refreshDashboard(force = true) }) { Text("Reintentar") }
-                                    }
-                                }
-                                "Perfil", "Estadísticas" -> {
-                                    if (data == null) {
-                                        Text(if (page == "Perfil") "No se pudo cargar el perfil de GlobalScore." else "No se pudieron cargar las estadísticas.")
-                                        TextButton(onClick = { refreshDashboard(force = true) }) { Text("Reintentar") }
-                                        if (page == "Perfil") {
-                                            Button(onClick = onSignOut, enabled = !signingOut) { Text("Cerrar sesión") }
-                                            signOutError?.let { Text(it, color = palette.error) }
+                                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                                    ) {
+                                        when {
+                                            loadFailed && data == null -> Column {
+                                                if (page == "Partidos") AccountProgressHeader("Partidos") { screen = "Inicio" }
+                                                RefreshNotice("No se pudieron cargar los datos de GlobalScore.", dashboardLoading) { refreshDashboard(force = true) }
+                                                EmptyContent("No hay datos disponibles")
+                                            }
+                                            data == null -> Unit
+                                            page == "Inicio" -> HomeContent(
+                                                Modifier.fillMaxSize().verticalScroll(homeScroll).padding(bottom = navigationClearance),
+                                                data,
+                                                dark = dark,
+                                                monthlyRank = rankings?.monthly?.entries?.firstOrNull { it.id == data.userId }?.position,
+                                                rankingLoaded = rankings != null,
+                                                openMatches = openMatches,
+                                                onSection = {
+                                                    if (it == "Ranking") {
+                                                        monthlyRanking = true
+                                                        hallOfFame = false
+                                                    }
+                                                    if (it == "Puntos") {
+                                                        statsRangeName = StatsRange.Month.name
+                                                        screen = "Estadísticas"
+                                                    } else {
+                                                        screen = it
+                                                    }
+                                                },
+                                            )
+                                            else -> MatchesScreen(
+                                                modifier = Modifier.fillMaxSize(),
+                                                dashboard = data.copy(matches = data.matches.map { match ->
+                                                    val probabilities = plusProbabilities[match.id].takeIf { plusActive }
+                                                    match.copy(homeProbability = probabilities?.first, drawProbability = probabilities?.second, awayProbability = probabilities?.third)
+                                                }),
+                                                selectedMatch = selectedMatch,
+                                                onBack = { screen = "Inicio" },
+                                                autosave = autosave,
+                                                bottomPadding = navigationClearance,
+                                                probabilities = plusActive && showProbabilities == true,
+                                                probabilityToggleEnabled = plusActive && showProbabilities != null && !probabilityPreferenceBusy,
+                                                plusActive = plusActive,
+                                                plusAccessLoaded = plusAccessLoaded,
+                                                onOpenPlus = openPlus,
+                                                probabilityPreferenceError = probabilityPreferenceError,
+                                                onRetryProbabilityPreference = ::refreshProbabilityPreference,
+                                                onProbabilityChange = ::saveProbabilityPreference,
+                                            )
                                         }
-                                    } else if (page == "Perfil") {
-                                        AccountScreen(
+                                    }
+                                    "Ranking" -> PullToRefreshBox(
+                                        isRefreshing = !hallOfFame && rankingLoading,
+                                        onRefresh = { if (!hallOfFame) refreshRanking(force = true) },
+                                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                                    ) {
+                                        RankingScreen(
+                                            modifier = Modifier.fillMaxSize(),
+                                            table = rankings?.let { if (monthlyRanking) it.monthly else it.global },
+                                            monthly = monthlyRanking,
+                                            onPeriodChange = {
+                                                monthlyRanking = it
+                                                hallOfFame = false
+                                            },
+                                            failed = rankingFailed,
+                                            onRetry = { refreshRanking(force = true) },
+                                            bottomPadding = navigationClearance,
+                                            database = database,
+                                            hallOfFame = hallOfFame,
+                                            onHallOfFame = { hallOfFame = true },
+                                            onOpenHistory = { screen = "Historial de rankings" },
+                                        )
+                                    }
+                                    "Historial de rankings" -> RankingHistoryScreen(
+                                        modifier = Modifier.weight(1f),
+                                        repository = rankingRepository,
+                                        bottomPadding = navigationClearance,
+                                        onBack = { screen = "Ranking" },
+                                    )
+                                    "Ligas", "Premios" -> {
+                                        if (data != null) {
+                                            CompetitionScreen(
+                                                database = database,
+                                                userId = data.userId,
+                                                kind = if (page == "Ligas") CompetitionKind.League else CompetitionKind.Award,
+                                                bottomPadding = navigationClearance,
+                                                onBack = { screen = "Inicio" },
+                                            )
+                                        } else {
+                                            AccountProgressHeader(page) { screen = "Inicio" }
+                                            RefreshNotice("No se pudieron cargar los datos de GlobalScore.", dashboardLoading) { refreshDashboard(force = true) }
+                                                EmptyContent("No hay datos disponibles")
+                                        }
+                                    }
+                                    "Perfil", "Estadísticas" -> {
+                                        if (data == null) {
+                                            AccountProgressHeader(if (page == "Perfil") "Perfil" else "Estadísticas") { screen = "Inicio" }
+                                            RefreshNotice(if (page == "Perfil") "No se pudo cargar el perfil de GlobalScore." else "No se pudieron cargar las estadísticas.", dashboardLoading) { refreshDashboard(force = true) }
+                                            EmptyContent(if (page == "Perfil") "No hay datos de perfil disponibles" else "No hay estadísticas disponibles")
+                                            if (page == "Perfil") {
+                                                Button(onClick = onSignOut, enabled = !signingOut) { Text("Cerrar sesión") }
+                                                signOutError?.let { Text(it, color = palette.error) }
+                                            }
+                                        } else if (page == "Perfil") {
+                                            AccountScreen(
+                                                modifier = Modifier.weight(1f),
+                                                database = database,
+                                                userId = data.userId,
+                                                authId = authId,
+                                                globalRank = rankings?.global?.entries?.firstOrNull { it.id == data.userId }?.position,
+                                                bottomPadding = navigationClearance,
+                                                dark = dark,
+                                                onTheme = onToggleTheme,
+                                                onNotifications = openNotifications,
+                                                onExit = { screen = profileOrigin },
+                                                signingOut = signingOut,
+                                                signOutError = signOutError,
+                                                onSignOut = onSignOut,
+                                                onProfileSaved = { name, avatar, banner ->
+                                                    dashboard = dashboard?.copy(name = name, avatar = avatar, banner = banner)
+                                                },
+                                            )
+                                        } else {
+                                            StatsScreen(
+                                                Modifier.weight(1f), navigationClearance,
+                                                statsData, statsFailed, StatsRange.valueOf(statsRangeName),
+                                                onRangeChange = { statsRangeName = it.name }, onRetry = { statsRetry++ },
+                                            ) { screen = it }
+                                        }
+                                    }
+                                    "Mis notas" -> {
+                                        if (data != null) {
+                                            NotesScreen(Modifier.weight(1f), database, data.userId, authId, navigationClearance) {
+                                                screen = "Inicio"
+                                            }
+                                        } else {
+                                            AccountProgressHeader("Mis notas") { screen = "Inicio" }
+                                            RefreshNotice("No se pudo cargar tu cuenta.", dashboardLoading) { refreshDashboard(force = true) }
+                                            EmptyContent("No hay notas disponibles")
+                                        }
+                                    }
+                                    "Libreta" -> {
+                                        if (data != null) {
+                                            LogbookScreen(
+                                                database, data.userId, data.avatar, data.banner, navigationClearance,
+                                                scope, logbookWrites, dark = dark, onBack = { screen = "Inicio" },
+                                            )
+                                        } else {
+                                            AccountProgressHeader("Mi Libreta Futbolera") { screen = "Inicio" }
+                                            RefreshNotice("No se pudo cargar tu cuenta para abrir la libreta.", dashboardLoading) { refreshDashboard(force = true) }
+                                            EmptyContent("No hay equipos disponibles")
+                                        }
+                                    }
+                                    "Notificaciones" -> {
+                                        NotificationsScreen(
                                             modifier = Modifier.weight(1f),
                                             database = database,
-                                            userId = data.userId,
-                                            authId = authId,
-                                            globalRank = rankings?.global?.entries?.firstOrNull { it.id == data.userId }?.position,
                                             bottomPadding = navigationClearance,
-                                            dark = dark,
-                                            onTheme = onToggleTheme,
-                                            onNotifications = openNotifications,
-                                            onExit = { screen = profileOrigin },
-                                            signingOut = signingOut,
-                                            signOutError = signOutError,
-                                            onSignOut = onSignOut,
-                                            onProfileSaved = { name, avatar, banner ->
-                                                dashboard = dashboard?.copy(name = name, avatar = avatar, banner = banner)
+                                            onBack = { screen = notificationsOrigin },
+                                            openMatch = { matchId ->
+                                                if (data?.matches?.none { it.id == matchId } != false) refreshDashboard(force = true)
+                                                openMatches(matchId)
                                             },
                                         )
-                                    } else {
-                                        StatsScreen(
-                                            Modifier.weight(1f), navigationClearance,
-                                            statsData, statsFailed, StatsRange.valueOf(statsRangeName),
-                                            onRangeChange = { statsRangeName = it.name }, onRetry = { statsRetry++ },
-                                        ) { screen = it }
                                     }
-                                }
-                                "Mis notas" -> {
-                                    if (data != null) {
-                                        NotesScreen(Modifier.weight(1f), database, data.userId, authId, navigationClearance) {
-                                            screen = "Inicio"
-                                        }
-                                    } else {
-                                        AccountProgressHeader("Mis notas") { screen = "Inicio" }
-                                        Text("No se pudo cargar tu cuenta.")
-                                        TextButton(onClick = { refreshDashboard(force = true) }) { Text("Reintentar") }
+                                    else -> Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                        Text(page, style = MaterialTheme.typography.headlineMedium, color = palette.primary)
+                                        Text("Disponible próximamente.", color = palette.onSurface)
+                                        TextButton(onClick = { screen = "Inicio" }) { Text("Volver al inicio") }
                                     }
-                                }
-                                "Libreta" -> {
-                                    if (data != null) {
-                                        LogbookScreen(
-                                            database, data.userId, data.avatar, data.banner, navigationClearance,
-                                            scope, logbookWrites, dark = dark, onBack = { screen = "Inicio" },
-                                        )
-                                    } else {
-                                        AccountProgressHeader("Mi Libreta Futbolera") { screen = "Inicio" }
-                                        Text("No se pudo cargar tu cuenta para abrir la libreta.")
-                                        TextButton(onClick = { refreshDashboard(force = true) }) { Text("Reintentar") }
-                                    }
-                                }
-                                "Notificaciones" -> {
-                                    NotificationsScreen(
-                                        modifier = Modifier.weight(1f),
-                                        database = database,
-                                        bottomPadding = navigationClearance,
-                                        onBack = { screen = notificationsOrigin },
-                                        openMatch = { matchId ->
-                                            if (data?.matches?.none { it.id == matchId } != false) refreshDashboard(force = true)
-                                            openMatches(matchId)
-                                        },
-                                    )
-                                }
-                                else -> Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                                    Text(page, style = MaterialTheme.typography.headlineMedium, color = palette.primary)
-                                    Text("Disponible próximamente.", color = palette.onSurface)
-                                    TextButton(onClick = { screen = "Inicio" }) { Text("Volver al inicio") }
                                 }
                             }
                         }
@@ -894,7 +909,7 @@ private fun BannerCrest(name: String, logo: String?) {
 
 @Composable
 private fun BannerDeadline(match: Match) {
-    val deadline = remember(match.deadline) { match.deadlineInstant() } ?: return
+    val deadline = remember(match.kickoff, match.plusUntil) { match.deadlineInstant() } ?: return
     var milliseconds by remember(deadline) {
         mutableLongStateOf((deadline - Clock.System.now()).inWholeMilliseconds)
     }

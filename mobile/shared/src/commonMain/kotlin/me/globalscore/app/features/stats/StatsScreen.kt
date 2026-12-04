@@ -1,5 +1,10 @@
 package me.globalscore.app.features.stats
 
+import me.globalscore.app.ui.EmptyContent
+import me.globalscore.app.ui.RefreshNoticeHost
+
+import me.globalscore.app.ui.RefreshNotice
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -58,18 +63,23 @@ internal fun StatsScreen(
             RankingSelector("Mes", range == StatsRange.Month, RankingIcon.Calendar) { onRangeChange(StatsRange.Month) }
             RankingSelector("Histórico", range == StatsRange.All, RankingIcon.Book) { onRangeChange(StatsRange.All) }
         }
+        RefreshNoticeHost()
         if (failed) {
-            Text(
+            RefreshNotice(
                 if (data == null) "No se pudieron cargar las estadísticas."
                 else "No se pudieron actualizar las estadísticas. Se muestran los últimos datos.",
-                color = colors.error,
+                onReload = onRetry,
             )
-            TextButton(onClick = onRetry) { Text("Reintentar") }
         }
         if (data == null) {
             if (!failed) StatsSkeleton(bottomPadding)
+            else EmptyContent("No hay estadísticas disponibles", Modifier.weight(1f).padding(bottom = bottomPadding))
         } else {
             val report = remember(data, range, today) { data.report(range, today) }
+            if (report.total == 0 && report.leagueCount == 0 && report.awardCount == 0) {
+                EmptyContent("No hay estadísticas disponibles", Modifier.weight(1f).padding(bottom = bottomPadding))
+                return@Column
+            }
             val (pointsLabel, predictionsLabel) = when (range) {
                 StatsRange.Global -> "puntos globales" to "predicciones globales"
                 StatsRange.Month -> "puntos del mes" to "predicciones del mes"
@@ -234,7 +244,7 @@ private fun LeaguePerformance(leagues: List<LeagueAccuracy>) {
                 Text("% de aciertos", fontSize = 13.sp)
             }
             if (leagues.isEmpty()) {
-                Text("Sin partidos finalizados en este rango.", fontSize = 13.sp)
+                EmptyContent("No hay estadísticas de competiciones disponibles en este período")
             } else {
                 val low = (leagues.minOf { it.accuracy } - 12).coerceAtLeast(0)
                 val high = (leagues.maxOf { it.accuracy } + 12).coerceAtMost(100)

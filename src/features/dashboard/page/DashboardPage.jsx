@@ -1,3 +1,5 @@
+import { predictionClosed } from '@/shared/utils/predictionDeadline';
+import { useProbabilityAccess } from '@/shared/hooks/useProbabilityPreference';
 import React, { useState, useMemo, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -77,6 +79,7 @@ function MatchesEmpty({ leagueFilter, leagueCategories, onClear }) {
 }
 
 export default function DashboardPage() {
+  const { active: plusActive } = useProbabilityAccess();
   const navigate = useNavigate();
 
   const [activeTab, setActiveTab] = useState("matches");
@@ -131,9 +134,9 @@ export default function DashboardPage() {
 
   const handleMakePrediction = async (matchId, homeScore, awayScore, advancingTeam = null) => {
     const match = matches.find((m) => m.id === matchId);
-    if (match?.deadline && new Date() > new Date(match.deadline)) {
+    if (predictionClosed(match, plusActive)) {
       toast.warning("Plazo expirado");
-      return;
+      throw new Error("El plazo para pronosticar terminó.");
     }
     await makePrediction(matchId, homeScore, awayScore, advancingTeam,
       (list) => { updateMatches(list); },

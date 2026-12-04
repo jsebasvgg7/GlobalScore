@@ -1,5 +1,7 @@
 package me.globalscore.app.features.plus
 
+import me.globalscore.app.ui.RefreshNoticeHost
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -177,6 +179,7 @@ internal fun PlusScreen(modifier: Modifier = Modifier, dark: Boolean, bottomPadd
             Text("plus", Modifier.offset(y = 3.dp).background(controlBackground, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 1.dp),
                 color = controlForeground, fontSize = 12.sp, lineHeight = 15.sp)
         }
+        RefreshNoticeHost()
         Spacer(Modifier.height(16.dp))
         Box(Modifier.fillMaxWidth()) {
         Surface(
@@ -198,7 +201,7 @@ internal fun PlusScreen(modifier: Modifier = Modifier, dark: Boolean, bottomPadd
                         modifier = Modifier.padding(top = 5.dp))
                 }
                 Spacer(Modifier.height(16.dp))
-                Text("Sigue cada jornada con análisis y probabilidades. Dale tu estilo a tu nombre y perfil con GlobalScore Plus.",
+                Text("Predice hasta el inicio y sigue cada jornada con análisis y probabilidades. Dale tu estilo a tu nombre y perfil con GlobalScore Plus.",
                     color = Color.White, fontSize = 14.sp, lineHeight = 18.sp)
                 Spacer(Modifier.height(25.dp))
                 Canvas(Modifier.fillMaxWidth().height(1.dp)) {
@@ -206,6 +209,8 @@ internal fun PlusScreen(modifier: Modifier = Modifier, dark: Boolean, bottomPadd
                         strokeWidth = 1.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 5.dp.toPx())))
                 }
                 Spacer(Modifier.height(25.dp))
+                PlusBenefit("Predice hasta el inicio · Gratis cierra 30 minutos antes")
+                Spacer(Modifier.height(18.dp))
                 PlusBenefit("Desbloqueo total de pronósticos de los partidos")
                 Spacer(Modifier.height(18.dp))
                 PlusBenefit("Nombre personalizado y borde exclusivo de perfil")

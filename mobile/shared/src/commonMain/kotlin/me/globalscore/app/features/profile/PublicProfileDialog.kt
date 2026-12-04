@@ -1,5 +1,13 @@
 package me.globalscore.app.features.profile
 
+import me.globalscore.app.ui.RefreshNoticeHost
+import me.globalscore.app.ui.RefreshNoticeScope
+
+import me.globalscore.app.ui.EmptyContent
+import me.globalscore.app.ui.LocalEmptyContentMessage
+
+import me.globalscore.app.ui.RefreshNotice
+
 import me.globalscore.app.features.plus.*
 
 import androidx.compose.foundation.BorderStroke
@@ -59,34 +67,37 @@ internal fun PublicProfileDialog(
 ) {
     val colors = MaterialTheme.colorScheme
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        BoxWithConstraints(
-            Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Surface(
-                Modifier.widthIn(max = 540.dp).fillMaxWidth().height(maxHeight * 0.92f),
-                shape = RoundedCornerShape(12.dp),
-                color = colors.surface,
-                contentColor = colors.primary,
-                border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.12f)),
+        RefreshNoticeScope {
+            BoxWithConstraints(
+                Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                Column {
-                    Row(
-                        Modifier.fillMaxWidth().background(colors.tertiary)
-                            .padding(start = 16.dp, end = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("Info del perfil", Modifier.weight(1f), color = Color.White, style = MaterialTheme.typography.titleLarge)
-                        IconButton(onClick = onClose) {
-                            Box(
-                                Modifier.size(36.dp).background(Color.White.copy(alpha = 0.22f), CircleShape),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(painterResource(Res.drawable.stats_x), "Cerrar", Modifier.size(16.dp), tint = Color.White)
+                Surface(
+                    Modifier.widthIn(max = 540.dp).fillMaxWidth().height(maxHeight * 0.92f),
+                    shape = RoundedCornerShape(12.dp),
+                    color = colors.surface,
+                    contentColor = colors.primary,
+                    border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.12f)),
+                ) {
+                    Column {
+                        Row(
+                            Modifier.fillMaxWidth().background(colors.tertiary)
+                                .padding(start = 16.dp, end = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("Info del perfil", Modifier.weight(1f), color = Color.White, style = MaterialTheme.typography.titleLarge)
+                            IconButton(onClick = onClose) {
+                                Box(
+                                    Modifier.size(36.dp).background(Color.White.copy(alpha = 0.22f), CircleShape),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(painterResource(Res.drawable.stats_x), "Cerrar", Modifier.size(16.dp), tint = Color.White)
+                                }
                             }
                         }
+                        RefreshNoticeHost()
+                        ProfileContent(database, userId, rankingLabel)
                     }
-                    ProfileContent(database, userId, rankingLabel)
                 }
             }
         }
@@ -450,7 +461,7 @@ private fun PublicChampionships(
 ) {
     ProfileHeading(label)
     if (entries.isEmpty()) {
-        ProfileCard { ProfileDetailRow(icon, "0", subtitle = emptyLabel) }
+        EmptyContent(emptyLabel)
     }
     entries.forEach { entry ->
         ProfileCard {
@@ -525,7 +536,7 @@ internal fun <T : Any> ProfileLoad(
     content: @Composable (T) -> Unit,
 ) {
     var retry by remember(id) { mutableStateOf(0) }
-    var result by remember(id, retry) { mutableStateOf<T?>(null) }
+    var result by remember(id) { mutableStateOf<T?>(null) }
     var failed by remember(id, retry) { mutableStateOf(false) }
     LaunchedEffect(id, retry) {
         try {
@@ -537,12 +548,10 @@ internal fun <T : Any> ProfileLoad(
         }
     }
     val value = result
+    if (failed) RefreshNotice("No se pudieron cargar estos datos.") { retry++ }
     when {
         value != null -> content(value)
-        failed -> Column(Modifier.padding(12.dp)) {
-            Text("No se pudieron cargar estos datos.", color = MaterialTheme.colorScheme.error)
-            TextButton(onClick = { retry++ }) { Text("Reintentar") }
-        }
+        failed -> EmptyContent(LocalEmptyContentMessage.current)
         else -> loading()
     }
 }
@@ -569,6 +578,7 @@ private fun ProfileAchievements(user: JsonObject, all: List<JsonObject>) {
             )
         }
     }
+    if (unlocked.isEmpty()) EmptyContent("No hay logros desbloqueados disponibles")
     val categories = mapOf(
         "predictions" to ("predicciones" to Res.drawable.huge_target_02),
         "correct" to ("aciertos" to Res.drawable.stats_check),

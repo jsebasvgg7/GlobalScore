@@ -1,5 +1,11 @@
 package me.globalscore.app.features.logbook
 
+import me.globalscore.app.ui.RefreshNoticeHost
+
+import me.globalscore.app.ui.EmptyContent
+
+import me.globalscore.app.ui.RefreshNotice
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -191,7 +197,9 @@ internal fun LogbookScreen(
     val countersEnabled = !busy && !refreshRequired
     val editable = countersEnabled && pending.isEmpty()
     val colors = MaterialTheme.colorScheme
+    if (error != null) RefreshNotice(error.orEmpty(), busy) { runRequest() }
     Column(Modifier.fillMaxSize()) {
+        RefreshNoticeHost()
         LazyColumn(
             Modifier.weight(1f),
             contentPadding = PaddingValues(bottom = bottomPadding),
@@ -216,13 +224,8 @@ internal fun LogbookScreen(
             if (loaded == null && error == null) {
                 items(3) { SkeletonBlock(Modifier.fillMaxWidth().height(82.dp), logbookShape) }
             }
-            if (error != null) {
-                item {
-                    LogbookCard {
-                        Text(error.orEmpty(), color = colors.error)
-                        TextButton(onClick = { runRequest() }, enabled = !busy) { Text("Actualizar") }
-                    }
-                }
+            if (!busy && loaded.isNullOrEmpty()) {
+                item { EmptyContent("No hay equipos disponibles", Modifier.fillParentMaxHeight(0.65f)) }
             }
             if (active != null) {
                 item(key = "team-content") {
@@ -630,6 +633,7 @@ private fun LogbookPlayers(
             }
         } else {
             LogbookNewPlayer(team.id, editable, onAdd)
+            if (team.players.isEmpty()) EmptyContent("No hay jugadores disponibles")
             team.players.forEach { player ->
                 key(player.id) {
                     LogbookPlayerRow(player, editable, countersEnabled, { onDelete(player) }) { counter, delta ->

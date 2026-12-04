@@ -1,5 +1,17 @@
 package me.globalscore.app.features.profile
 
+import me.globalscore.app.ui.LocalEmptyContentHeight
+
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+
+import me.globalscore.app.ui.EmptyContent
+import me.globalscore.app.ui.RefreshNoticeHost
+import me.globalscore.app.ui.LocalEmptyContentMessage
+
 import me.globalscore.app.features.plus.*
 
 import androidx.compose.foundation.BorderStroke
@@ -16,6 +28,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
@@ -108,173 +121,187 @@ internal fun AccountScreen(
         return
     }
 
-    Column(modifier.fillMaxWidth()) {
-        if (current == AccountPage.Main) {
-            ProfileHeader(dark, back, onTheme, onNotifications)
-            ProfileLoad(
-                "$userId:$revision",
-                load = { repository.user(userId) },
-                loading = { AccountHero(null) {} },
-            ) { user ->
-                AccountHero(user, profileStyle) { open(AccountPage.Edit) }
-            }
-        } else {
-            AccountProgressHeader(current.label, back)
-        }
-        if (current == AccountPage.History) {
-            AccountHistory(repository, userId, bottomPadding)
-            return@Column
-        }
-        key(current) {
-            val scroll = if (current == AccountPage.Main) menuScroll else rememberScrollState()
-            Column(
-                Modifier.fillMaxWidth().padding(top = if (centeredHeader) 12.dp else 0.dp)
-                    .verticalScroll(scroll).padding(bottom = bottomPadding),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                when (current) {
-                    AccountPage.Main -> {
-                        val progress by profileSummary(userId, repository) {
-                            val achievements = repository.progress(userId).achievements
-                            achievements.size to repository.unlockedTitles(achievements).size
-                        }
-                        val championships by profileSummary(userId, publicRepository) {
-                            publicRepository.titles(userId, monthly = true).size +
-                                publicRepository.titles(userId, monthly = false).size
-                        }
-                        ProfileMenuSection("General")
-                        ProfileMenuLink("modo oscuro", "apariencia de la app", Res.drawable.huge_sun_01, action = onTheme)
-                        ProfileMenuLink("notificaciones", "centro de avisos e info.", Res.drawable.huge_notification_01, action = onNotifications)
-                        ProfileMenuSection("Progreso")
-                        ProfileMenuLink("estadísticas", "verificación de rendimiento", Res.drawable.huge_chart_bar_line) { open(AccountPage.Stats) }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ProfileMenuLink("logros", progress?.first?.let { "$it items" }, Res.drawable.huge_medal_01, Modifier.weight(1f)) { open(AccountPage.Achievements) }
-                            ProfileMenuLink("títulos", progress?.second?.let { "$it items" }, Res.drawable.huge_award_01, Modifier.weight(1f)) { open(AccountPage.Titles) }
-                        }
-                        ProfileMenuSection("Mi actividad")
-                        ProfileMenuLink("historial", "tus pronósticos de partidos", Res.drawable.huge_folder_01) { open(AccountPage.History) }
-                        ProfileMenuLink("mis notas", "Tus notas personales", Res.drawable.huge_notebook_01) { open(AccountPage.Notes) }
-                        ProfileMenuLink("campeonatos", championships?.let(::profileCount), Res.drawable.hall_crown) { open(AccountPage.Championships) }
-                        ProfileMenuSection("Cuenta")
-                        ProfileMenuLink("editar perfil", "personalización del perfil", Res.drawable.profile_pencil) { open(AccountPage.Edit) }
-                        ProfileMenuLink("ajustes", "cuenta y preferencias", Res.drawable.huge_user) { open(AccountPage.Settings) }
-                    }
-                    AccountPage.Edit -> ProfileLoad(userId, load = { repository.user(userId) }) { user ->
-                        AccountEditor(repository, userId, authId, user) { name, avatar, banner ->
-                            onProfileSaved(name, avatar, banner)
-                            revision++
-                            open(AccountPage.valueOf(editOrigin))
-                        }
-                    }
-                    AccountPage.Stats -> ProfileLoad(
-                        userId, load = { publicRepository.user(userId) }, loading = { AccountStatsSkeleton() },
+    CompositionLocalProvider(LocalEmptyContentMessage provides when (current) {
+        AccountPage.Main, AccountPage.Account, AccountPage.Edit -> "No hay datos de perfil disponibles"
+        AccountPage.Stats -> "No hay estadísticas disponibles"
+        else -> "No hay ${current.label.lowercase()} disponibles"
+    }) {
+        Column(modifier.fillMaxWidth()) {
+            if (current == AccountPage.Main) {
+                ProfileHeader(dark, back, onTheme, onNotifications)
+                Box(Modifier.heightIn(max = 240.dp)) {
+                    ProfileLoad(
+                        "$userId:$revision",
+                        load = { repository.user(userId) },
+                        loading = { AccountHero(null) {} },
                     ) { user ->
-                        AccountStatsPreview(user, globalRank)
+                        AccountHero(user, profileStyle) { open(AccountPage.Edit) }
                     }
-                    AccountPage.Achievements -> ProfileLoad(
-                        userId, load = { repository.progress(userId) }, loading = { AccountAchievementsSkeleton() },
-                    ) { progress ->
-                        AccountAchievements(progress)
-                    }
-                    AccountPage.Titles -> ProfileLoad(
-                        userId, load = { repository.unlockedTitles(userId) }, loading = { AccountTitlesSkeleton() },
-                    ) { titles ->
-                        AccountTitles(titles)
-                    }
-                    AccountPage.Championships -> {
-                        ProfileLoad(
-                            userId, load = { publicRepository.user(userId) },
-                            loading = { AccountChampionshipSummarySkeleton() },
-                        ) { user ->
-                            AccountChampionshipSummary(user)
-                        }
-                        ProfileLoad(
-                            userId, load = { publicRepository.titles(userId, monthly = false) },
-                            loading = { AccountChampionshipHistorySkeleton(1) },
-                        ) { trophies ->
-                            AccountChampionshipHistory(
-                                "Trofeos globales", trophies, "edition_label",
-                                Res.drawable.huge_champion, "Aún no tienes trofeos globales.",
-                            )
-                        }
-                        ProfileLoad(
-                            userId, load = { publicRepository.titles(userId, monthly = true) },
-                            loading = { AccountChampionshipHistorySkeleton(3) },
-                        ) { crowns ->
-                            AccountChampionshipHistory(
-                                "Historial de coronas", crowns.sortedByDescending { it.text("month_year") }, "month_year",
-                                Res.drawable.hall_crown, "Aún no tienes coronas mensuales.",
-                            )
-                        }
-                    }
-                    AccountPage.Settings -> {
-                        ProfileMenuSection("Cuenta y preferencias")
-                        ProfileMenuLink("Mi cuenta", "Nombre, correo y perfil", Res.drawable.huge_user) { open(AccountPage.Account) }
-                        ProfileMenuLink("Apariencia", "Tema y preferencias de pantalla", Res.drawable.huge_moon_02) { open(AccountPage.Appearance) }
-                        ProfileMenuLink("Notificaciones", "Avisos y notificaciones push", Res.drawable.huge_notification_01) { open(AccountPage.Push) }
+                }
+            } else {
+                AccountProgressHeader(current.label, back)
+            }
+            if (current == AccountPage.History) {
+                AccountHistory(repository, userId, bottomPadding)
+                return@Column
+            }
+            key(current) {
+                val scroll = if (current == AccountPage.Main) menuScroll else rememberScrollState()
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                    CompositionLocalProvider(LocalEmptyContentHeight provides (maxHeight - bottomPadding).coerceAtLeast(200.dp)) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(top = if (centeredHeader) 12.dp else 0.dp)
+                                .verticalScroll(scroll).padding(bottom = bottomPadding),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            when (current) {
+                                AccountPage.Main -> {
+                                    val progress by profileSummary(userId, repository) {
+                                        val achievements = repository.progress(userId).achievements
+                                        achievements.size to repository.unlockedTitles(achievements).size
+                                    }
+                                    val championships by profileSummary(userId, publicRepository) {
+                                        publicRepository.titles(userId, monthly = true).size +
+                                            publicRepository.titles(userId, monthly = false).size
+                                    }
+                                    ProfileMenuSection("General")
+                                    ProfileMenuLink("modo oscuro", "apariencia de la app", Res.drawable.huge_sun_01,
+                                        trailing = { ProfileThemeSwitch(dark, onTheme) })
+                                    ProfileMenuLink("notificaciones", "centro de avisos e info.", Res.drawable.huge_notification_01, action = onNotifications)
+                                    ProfileMenuSection("Progreso")
+                                    ProfileMenuLink("estadísticas", "verificación de rendimiento", Res.drawable.huge_chart_bar_line) { open(AccountPage.Stats) }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        ProfileMenuLink("logros", progress?.first?.let { "$it items" }, Res.drawable.huge_medal_01, Modifier.weight(1f)) { open(AccountPage.Achievements) }
+                                        ProfileMenuLink("títulos", progress?.second?.let { "$it items" }, Res.drawable.huge_award_01, Modifier.weight(1f)) { open(AccountPage.Titles) }
+                                    }
+                                    ProfileMenuSection("Mi actividad")
+                                    ProfileMenuLink("historial", "tus pronósticos de partidos", Res.drawable.huge_folder_01) { open(AccountPage.History) }
+                                    ProfileMenuLink("mis notas", "Tus notas personales", Res.drawable.huge_notebook_01) { open(AccountPage.Notes) }
+                                    ProfileMenuLink("campeonatos", championships?.let(::profileCount), Res.drawable.hall_crown) { open(AccountPage.Championships) }
+                                    ProfileMenuSection("Cuenta")
+                                    ProfileMenuLink("editar perfil", "personalización del perfil", Res.drawable.profile_pencil) { open(AccountPage.Edit) }
+                                    ProfileMenuLink("ajustes", "cuenta y preferencias", Res.drawable.huge_user) { open(AccountPage.Settings) }
+                                }
+                                AccountPage.Edit -> ProfileLoad(userId, load = { repository.user(userId) }) { user ->
+                                    AccountEditor(repository, userId, authId, user) { name, avatar, banner ->
+                                        onProfileSaved(name, avatar, banner)
+                                        revision++
+                                        open(AccountPage.valueOf(editOrigin))
+                                    }
+                                }
+                                AccountPage.Stats -> ProfileLoad(
+                                    userId, load = { publicRepository.user(userId) }, loading = { AccountStatsSkeleton() },
+                                ) { user ->
+                                    AccountStatsPreview(user, globalRank)
+                                }
+                                AccountPage.Achievements -> ProfileLoad(
+                                    userId, load = { repository.progress(userId) }, loading = { AccountAchievementsSkeleton() },
+                                ) { progress ->
+                                    AccountAchievements(progress)
+                                }
+                                AccountPage.Titles -> ProfileLoad(
+                                    userId, load = { repository.unlockedTitles(userId) }, loading = { AccountTitlesSkeleton() },
+                                ) { titles ->
+                                    AccountTitles(titles)
+                                }
+                                AccountPage.Championships -> {
+                                    ProfileLoad(
+                                        userId, load = { publicRepository.user(userId) },
+                                        loading = { AccountChampionshipSummarySkeleton() },
+                                    ) { user ->
+                                        AccountChampionshipSummary(user)
+                                    }
+                                    ProfileLoad(
+                                        userId, load = { publicRepository.titles(userId, monthly = false) },
+                                        loading = { AccountChampionshipHistorySkeleton(1) },
+                                    ) { trophies ->
+                                        AccountChampionshipHistory(
+                                            "Trofeos globales", trophies, "edition_label",
+                                            Res.drawable.huge_champion, "Aún no tienes trofeos globales.",
+                                        )
+                                    }
+                                    ProfileLoad(
+                                        userId, load = { publicRepository.titles(userId, monthly = true) },
+                                        loading = { AccountChampionshipHistorySkeleton(3) },
+                                    ) { crowns ->
+                                        AccountChampionshipHistory(
+                                            "Historial de coronas", crowns.sortedByDescending { it.text("month_year") }, "month_year",
+                                            Res.drawable.hall_crown, "Aún no tienes coronas mensuales.",
+                                        )
+                                    }
+                                }
+                                AccountPage.Settings -> {
+                                    ProfileMenuSection("Cuenta y preferencias")
+                                    ProfileMenuLink("Mi cuenta", "Nombre, correo y perfil", Res.drawable.huge_user) { open(AccountPage.Account) }
+                                    ProfileMenuLink("Apariencia", "Tema y preferencias de pantalla", Res.drawable.huge_moon_02) { open(AccountPage.Appearance) }
+                                    ProfileMenuLink("Notificaciones", "Avisos y notificaciones push", Res.drawable.huge_notification_01) { open(AccountPage.Push) }
 
-                        ProfileMenuSection("Privacidad e información")
-                        ProfileMenuLink("Privacidad", "Visibilidad de tu actividad", Res.drawable.profile_shield) { open(AccountPage.Privacy) }
-                        ProfileMenuLink("Mis datos", "Exportación y gestión de cuenta", Res.drawable.huge_folder_01) { open(AccountPage.Data) }
-                        ProfileMenuLink("Acerca de GlobalScore", "Información de la app y documentos legales", Res.drawable.huge_notebook_01) { open(AccountPage.Info) }
+                                    ProfileMenuSection("Privacidad e información")
+                                    ProfileMenuLink("Privacidad", "Visibilidad de tu actividad", Res.drawable.profile_shield) { open(AccountPage.Privacy) }
+                                    ProfileMenuLink("Mis datos", "Exportación y gestión de cuenta", Res.drawable.huge_folder_01) { open(AccountPage.Data) }
+                                    ProfileMenuLink("Acerca de GlobalScore", "Información de la app y documentos legales", Res.drawable.huge_notebook_01) { open(AccountPage.Info) }
 
-                        ProfileMenuSection("Sesión")
-                        ProfileMenuLink(
-                            if (signingOut) "Cerrando sesión…" else "Cerrar sesión",
-                            "Salir de GlobalScore en este dispositivo",
-                            Res.drawable.huge_arrow_right_01,
-                            action = onSignOut.takeUnless { signingOut },
-                        )
-                        signOutError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                    }
-                    AccountPage.Account -> {
-                        ProfileMenuSection("Información personal")
-                        ProfileLoad(
-                            "$userId:$revision", load = { repository.user(userId) },
-                            loading = { repeat(2) { SkeletonBlock(Modifier.fillMaxWidth().height(58.dp), RoundedCornerShape(10.dp)) } },
-                        ) { user ->
-                            ProfileMenuLink("Nombre", user.text("name") ?: "—", Res.drawable.huge_user)
-                            ProfileMenuLink("Correo", user.text("email") ?: "—", Res.drawable.huge_notification_01)
+                                    ProfileMenuSection("Sesión")
+                                    ProfileMenuLink(
+                                        if (signingOut) "Cerrando sesión…" else "Cerrar sesión",
+                                        "Salir de GlobalScore en este dispositivo",
+                                        Res.drawable.huge_arrow_right_01,
+                                        glyphContent = { ProfileExitIcon(MaterialTheme.colorScheme.onTertiary) },
+                                        action = onSignOut.takeUnless { signingOut },
+                                    )
+                                    signOutError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                                }
+                                AccountPage.Account -> {
+                                    ProfileMenuSection("Información personal")
+                                    ProfileLoad(
+                                        "$userId:$revision", load = { repository.user(userId) },
+                                        loading = { repeat(2) { SkeletonBlock(Modifier.fillMaxWidth().height(58.dp), RoundedCornerShape(10.dp)) } },
+                                    ) { user ->
+                                        ProfileMenuLink("Nombre", user.text("name") ?: "—", Res.drawable.huge_user)
+                                        ProfileMenuLink("Correo", user.text("email") ?: "—", Res.drawable.huge_notification_01)
+                                    }
+                                    ProfileMenuLink("Editar perfil", "Personaliza tu perfil", Res.drawable.profile_pencil) { open(AccountPage.Edit) }
+                                }
+                                AccountPage.Appearance -> {
+                                    ProfileMenuSection("Tema")
+                                    ProfileMenuLink(
+                                        "Modo oscuro", "Usa el tema oscuro en este dispositivo", Res.drawable.huge_moon_02,
+                                        trailing = { ProfileThemeSwitch(dark, onTheme) },
+                                    )
+                                    ProfileMenuSection("Pantalla")
+                                    ProfileMenuLink("Tamaño del texto", "Próximamente", Res.drawable.huge_notebook_01)
+                                    ProfileMenuLink("Probabilidades", "Próximamente", Res.drawable.huge_chart_bar_line)
+                                }
+                                AccountPage.Push -> {
+                                    ProfileMenuLink("Centro de avisos", "Consulta los avisos de GlobalScore", Res.drawable.huge_notification_01, action = onNotifications)
+                                    val pushSettings = LocalPushSettings.current
+                                    if (pushSettings == null) {
+                                        ProfileMenuLink("Notificaciones push", "Próximamente", Res.drawable.huge_notification_01)
+                                    } else {
+                                        pushSettings(false)
+                                    }
+                                }
+                                AccountPage.Privacy -> {
+                                    ProfileMenuLink("Visibilidad del perfil", "Próximamente", Res.drawable.profile_shield)
+                                    ProfileMenuLink("Estadísticas y pronósticos", "Próximamente", Res.drawable.huge_chart_bar_line)
+                                }
+                                AccountPage.Data -> {
+                                    ProfileMenuLink("Exportar mis datos", "Próximamente", Res.drawable.huge_folder_01)
+                                    ProfileMenuLink("Restaurar preferencias", "Próximamente", Res.drawable.huge_notebook_01)
+                                    ProfileMenuSection("Gestión de cuenta")
+                                    ProfileMenuLink("Eliminar cuenta", "Próximamente", Res.drawable.huge_user)
+                                }
+                                AccountPage.Info -> {
+                                    ProfileMenuSection("Legal")
+                                    ProfileMenuLink("Términos y condiciones", "Reglas de uso", Res.drawable.huge_notebook_01) { open(AccountPage.Terms) }
+                                    ProfileMenuLink("Política de privacidad", "Cómo se usan tus datos", Res.drawable.profile_shield) { open(AccountPage.PrivacyPolicy) }
+                                }
+                                AccountPage.Notes -> Unit
+                                AccountPage.Terms -> LegalDocument(termsSections)
+                                AccountPage.PrivacyPolicy -> LegalDocument(privacySections)
+                            }
                         }
-                        ProfileMenuLink("Editar perfil", "Personaliza tu perfil", Res.drawable.profile_pencil) { open(AccountPage.Edit) }
                     }
-                    AccountPage.Appearance -> {
-                        ProfileMenuSection("Tema")
-                        ProfileMenuLink(
-                            "Modo oscuro", "Usa el tema oscuro en este dispositivo", Res.drawable.huge_moon_02,
-                            trailing = { Switch(checked = dark, onCheckedChange = { onTheme() }) },
-                        )
-                        ProfileMenuSection("Pantalla")
-                        ProfileMenuLink("Tamaño del texto", "Próximamente", Res.drawable.huge_notebook_01)
-                        ProfileMenuLink("Probabilidades", "Próximamente", Res.drawable.huge_chart_bar_line)
-                    }
-                    AccountPage.Push -> {
-                        ProfileMenuLink("Centro de avisos", "Consulta los avisos de GlobalScore", Res.drawable.huge_notification_01, action = onNotifications)
-                        val pushSettings = LocalPushSettings.current
-                        if (pushSettings == null) {
-                            ProfileMenuLink("Notificaciones push", "Próximamente", Res.drawable.huge_notification_01)
-                        } else {
-                            pushSettings(false)
-                        }
-                    }
-                    AccountPage.Privacy -> {
-                        ProfileMenuLink("Visibilidad del perfil", "Próximamente", Res.drawable.profile_shield)
-                        ProfileMenuLink("Estadísticas y pronósticos", "Próximamente", Res.drawable.huge_chart_bar_line)
-                    }
-                    AccountPage.Data -> {
-                        ProfileMenuLink("Exportar mis datos", "Próximamente", Res.drawable.huge_folder_01)
-                        ProfileMenuLink("Restaurar preferencias", "Próximamente", Res.drawable.huge_notebook_01)
-                        ProfileMenuSection("Gestión de cuenta")
-                        ProfileMenuLink("Eliminar cuenta", "Próximamente", Res.drawable.huge_user)
-                    }
-                    AccountPage.Info -> {
-                        ProfileMenuSection("Legal")
-                        ProfileMenuLink("Términos y condiciones", "Reglas de uso", Res.drawable.huge_notebook_01) { open(AccountPage.Terms) }
-                        ProfileMenuLink("Política de privacidad", "Cómo se usan tus datos", Res.drawable.profile_shield) { open(AccountPage.PrivacyPolicy) }
-                    }
-                    AccountPage.Notes -> Unit
-                    AccountPage.Terms -> LegalDocument(termsSections)
-                    AccountPage.PrivacyPolicy -> LegalDocument(privacySections)
                 }
             }
         }
@@ -316,6 +343,7 @@ private fun ProfileHeader(dark: Boolean, onExit: () -> Unit, onTheme: () -> Unit
             )
         }
     }
+    RefreshNoticeHost()
 }
 
 @Composable
@@ -385,12 +413,48 @@ private fun ProfileMenuSection(label: String) {
 }
 
 @Composable
+private fun ProfileThemeSwitch(dark: Boolean, onToggle: () -> Unit) {
+    val purple = MaterialTheme.colorScheme.primary
+    Box(
+        Modifier.size(48.dp).semantics { contentDescription = "Modo oscuro" }
+            .toggleable(value = dark, role = Role.Switch, onValueChange = { onToggle() }),
+        contentAlignment = Alignment.Center,
+    ) {
+        Switch(
+            checked = dark, onCheckedChange = null,
+            modifier = Modifier.scale(0.72f),
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = Color(0xFF664AF8),
+                checkedBorderColor = Color(0xFF664AF8),
+                uncheckedThumbColor = purple,
+                uncheckedTrackColor = purple.copy(alpha = 0.12f),
+                uncheckedBorderColor = purple.copy(alpha = 0.35f),
+            ),
+        )
+    }
+}
+
+@Composable
+private fun ProfileExitIcon(primary: Color) {
+    Canvas(Modifier.size(20.dp).semantics { contentDescription = "Cerrar sesión" }) {
+        val line = 2.dp.toPx()
+        drawRect(primary, Offset(size.width * 0.12f, size.height * 0.12f),
+            Size(size.width * 0.4f, size.height * 0.76f), style = Stroke(line))
+        drawLine(primary, Offset(size.width * 0.35f, center.y), Offset(size.width * 0.92f, center.y), line)
+        drawLine(primary, Offset(size.width * 0.72f, size.height * 0.3f), Offset(size.width * 0.92f, center.y), line)
+        drawLine(primary, Offset(size.width * 0.72f, size.height * 0.7f), Offset(size.width * 0.92f, center.y), line)
+    }
+}
+
+@Composable
 private fun ProfileMenuLink(
     label: String,
     description: String?,
     glyph: DrawableResource,
     modifier: Modifier = Modifier,
     trailing: (@Composable () -> Unit)? = null,
+    glyphContent: (@Composable () -> Unit)? = null,
     action: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -405,7 +469,8 @@ private fun ProfileMenuLink(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Box(Modifier.size(40.dp).background(colors.tertiary, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(painterResource(glyph), null, Modifier.size(20.dp), tint = colors.onTertiary)
+            if (glyphContent != null) glyphContent()
+            else Icon(painterResource(glyph), null, Modifier.size(20.dp), tint = colors.onTertiary)
         }
         Column(Modifier.weight(1f)) {
             Text(label.replaceFirstChar { it.lowercaseChar() }, color = colors.primary, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -414,7 +479,7 @@ private fun ProfileMenuLink(
             }
         }
         trailing?.invoke()
-        if (action != null) Text("›", color = colors.primary, style = MaterialTheme.typography.titleLarge)
+        if (action != null && trailing == null) Text("›", color = colors.primary, style = MaterialTheme.typography.titleLarge)
     }
 }
 
@@ -557,7 +622,7 @@ private fun AccountEditor(
         "Biografía", values.getValue("bio").value, Res.drawable.huge_notebook_01, !saving,
         multiline = true,
     ) { updateField("bio", it) }
-    PlusProfileCustomizer(repository.plusStyles, displayedName, currentAvatar)
+    PlusProfileCustomizer(repository.plusStyles, displayedName, avatarModel, profileSaving = saving)
     EditorLabel("Banner de perfil")
     ProfileLoad(userId, load = { repository.banners(userId) }) { banners ->
         BannerOption("Banner base", null, banner == null, !saving) { banner = null }
@@ -565,7 +630,7 @@ private fun AccountEditor(
             val url = item.text("image_url") ?: return@forEach
             BannerOption(item.text("name") ?: "Banner", url, banner == url, !saving) { banner = url }
         }
-        if (banners.isEmpty()) Text("Aún no tienes banners desbloqueados.")
+        if (banners.isEmpty()) EmptyContent("No hay banners disponibles")
     }
     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     Button(

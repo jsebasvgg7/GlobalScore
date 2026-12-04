@@ -1,5 +1,9 @@
 package me.globalscore.app.features.logbook
 
+import me.globalscore.app.ui.EmptyContent
+
+import me.globalscore.app.ui.RefreshNotice
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -93,6 +97,7 @@ internal fun LogbookRoomsScreen(
         if (roomId == null || room == null) refresh()
     }
 
+    if (error != null) RefreshNotice(error.orEmpty(), busy, ::refresh)
     Column(Modifier.fillMaxSize()) {
         AccountProgressHeader(if (roomId == null) "Salas 1 vs 1" else "Sala 1 vs 1") {
             if (!busy) {
@@ -110,10 +115,7 @@ internal fun LogbookRoomsScreen(
         ) {
             if (error != null) {
                 item {
-                    LogbookCard {
-                        Text(error.orEmpty(), color = colors.error)
-                        TextButton(onClick = ::refresh, enabled = !busy) { Text("Actualizar") }
-                    }
+                    if (room == null) EmptyContent("No hay salas disponibles")
                 }
             }
             if (roomId == null) {
@@ -133,7 +135,7 @@ internal fun LogbookRoomsScreen(
                             !busy && createOptions.isNotEmpty(), Modifier.fillMaxWidth(),
                         ) { createTeamId = it.id }
                         if (createOptions.isEmpty()) {
-                            Text(if (fromZero) "Necesitas un equipo sin estadísticas." else "Crea un equipo en tu Libreta.")
+                            EmptyContent(if (fromZero) "No hay equipos sin estadísticas disponibles" else "No hay equipos disponibles")
                         }
                         Button(
                             onClick = {
@@ -172,7 +174,7 @@ internal fun LogbookRoomsScreen(
                             LogbookCard {
                                 RoomHeading(title)
                                 if (entries.isEmpty()) {
-                                    Text(if (title == "En curso") "Aún no hay salas en curso." else "Aún no hay salas terminadas.")
+                                    EmptyContent(if (title == "En curso") "No hay salas en curso disponibles" else "No hay salas terminadas disponibles")
                                 }
                                 entries.forEach { entry ->
                                     val id = entry.text("id")

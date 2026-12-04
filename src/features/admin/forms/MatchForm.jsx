@@ -1,3 +1,4 @@
+import { matchKickoff, predictionDeadline } from '@/shared/utils/predictionDeadline';
 import React, { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { getLogoUrlByTeamName, getLeagueLogoUrlDirect } from '@/shared/utils/logoHelper.js';
@@ -8,11 +9,14 @@ export default function MatchForm({ onAdd, onClose, styles: s }) {
     const [form, setForm] = useState({
         id: '', league: '', home_team: '', away_team: '',
         home_team_logo: '🏠', away_team_logo: '✈️',
-        date: '', time: '', deadLine: '', deadLine_time: '',
+        date: '', time: '',
         is_knockout: false,
         prob_home: '', prob_draw: '', prob_away: '',
     });
     const [sending, setSending] = useState(false);
+    const kickoff = matchKickoff(form.date, form.time);
+    const freeClose = kickoff ? predictionDeadline({ kickoff_at: kickoff.toISOString() }) : null;
+    const formatClose = (value) => value?.toLocaleString('es-CO', { timeZone: 'America/Bogota', dateStyle: 'short', timeStyle: 'short' }) || 'Selecciona fecha y hora';
     const set = (k, v) => setForm(p => ({ ...p, [k]: v }));
 
     const probValues = [form.prob_home, form.prob_draw, form.prob_away];
@@ -34,18 +38,18 @@ export default function MatchForm({ onAdd, onClose, styles: s }) {
             setForm(p => ({
                 ...p, id: value,
                 home_team: home, away_team: away,
-                date: dateStr, deadLine: dateStr,
+                date: dateStr,
                 home_team_logo_url: homeLogoUrl,
                 away_team_logo_url: awayLogoUrl,
             }));
             return;
         }
         if (name === 'date') {
-            setForm(p => ({ ...p, date: value, deadLine: value }));
+            setForm(p => ({ ...p, date: value }));
             return;
         }
         if (name === 'time') {
-            setForm(p => ({ ...p, time: value, deadLine_time: value }));
+            setForm(p => ({ ...p, time: value }));
             return;
         }
 
@@ -73,7 +77,7 @@ export default function MatchForm({ onAdd, onClose, styles: s }) {
 
     const submit = async () => {
         if (!form.id || !form.home_team || !form.away_team ||
-            !form.date || !form.time || !form.deadLine || !form.deadLine_time || !probReady) return;
+            !form.date || !form.time || !kickoff || !probReady) return;
         setSending(true);
         try {
             const homeLogoUrl = await getLogoUrlByTeamName(supabase, form.home_team, form.league);
@@ -86,7 +90,8 @@ export default function MatchForm({ onAdd, onClose, styles: s }) {
                 away_team_logo_url: awayLogoUrl,
                 league_logo_url: getLeagueLogoUrlDirect(form.league),
                 date: form.date, time: form.time,
-                deadline: `${form.deadLine}T${form.deadLine_time}:00`,
+                kickoff_at: kickoff.toISOString(),
+                deadline: freeClose.toISOString(),
                 status: 'pending', is_knockout: form.is_knockout,
                 prob_home: Number(form.prob_home),
                 prob_draw: Number(form.prob_draw),
@@ -96,7 +101,7 @@ export default function MatchForm({ onAdd, onClose, styles: s }) {
             setForm({
                 id: '', league: '', home_team: '', away_team: '',
                 home_team_logo: '🏠', away_team_logo: '✈️',
-                date: '', time: '', deadLine: '', deadLine_time: '', is_knockout: false,
+                date: '', time: '', is_knockout: false,
                 prob_home: '', prob_draw: '', prob_away: '',
             });
             onClose?.();
@@ -176,7 +181,7 @@ export default function MatchForm({ onAdd, onClose, styles: s }) {
             </div>
             <span className={s.hint}>Suma: {probSum} / 100</span>
 
-            <div className={s.sectionSep}>Fecha del partido</div>
+            <div className={s.sectionSep}>Inicio del partido · hora de Colombia (UTC−5)</div>
             <div className={s.row2}>
                 <div className={s.field}>
                     <label className={s.label}>Fecha<span className={s.req}>*</span></label>
@@ -188,16 +193,10 @@ export default function MatchForm({ onAdd, onClose, styles: s }) {
                 </div>
             </div>
 
-            <div className={s.sectionSep}>Límite predicciones</div>
+            <div className={s.sectionSep}>Cierres automáticos · hora de Colombia (UTC−5)</div>
             <div className={s.row2}>
-                <div className={s.field}>
-                    <label className={s.label}>Fecha Límite<span className={s.req}>*</span></label>
-                    <input className={s.input} type="date" name="deadLine" value={form.deadLine} onChange={handleChange} />
-                </div>
-                <div className={s.field}>
-                    <label className={s.label}>Hora Límite<span className={s.req}>*</span></label>
-                    <input className={s.input} type="time" name="deadLine_time" value={form.deadLine_time} onChange={handleChange} />
-                </div>
+                <div className={s.field}><label className={s.label}>Gratis · 30 minutos antes</label><output className={s.hint}>{formatClose(freeClose)}</output></div>
+                <div className={s.field}><label className={s.label}>Plus · al inicio</label><output className={s.hint}>{formatClose(kickoff)}</output></div>
             </div>
 
             <button className={s.submitBtn} onClick={submit} disabled={sending || !probReady}>

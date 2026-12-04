@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, BadgeCheck, Check, Palette, ChartNoAxesCombined } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, Check, Palette, Clock, ChartNoAxesCombined } from 'lucide-react';
 import { useProbabilityAccess } from '@/shared/hooks/useProbabilityPreference';
 import './PlusPage.css';
 
@@ -18,9 +18,10 @@ export default function PlusPage() {
           <section className="plus-page-intro" aria-labelledby="plus-title">
             <div className="plus-page-brand"><BadgeCheck size={22} aria-hidden="true" /> GLOBALSCORE <span>PLUS</span></div>
             <h1 id="plus-title">Tu fútbol.<br />{' '}Tu siguiente nivel.</h1>
-            <p className="plus-page-description">Más contexto para cada partido y un perfil con tu propio estilo.</p>
+            <p className="plus-page-description">Más tiempo para predecir, más contexto y un perfil con tu propio estilo.</p>
             <div className="plus-page-features">
-              <div className="plus-page-feature"><ChartNoAxesCombined size={22} aria-hidden="true" /><div><h2>Lee mejor cada partido</h2><p>Consulta los porcentajes de victoria, empate y derrota.</p></div></div>
+              <div className="plus-page-feature"><Clock size={22} aria-hidden="true" /><div><h2>Predice hasta el inicio</h2><p>Con Plus puedes crear y editar hasta que empiece el partido. Gratis cierra 30 minutos antes.</p></div></div>
+              <div className="plus-page-feature"><ChartNoAxesCombined size={22} aria-hidden="true" /><div><h2>Desbloqueo total de pronósticos de los partidos</h2><p>Consulta los porcentajes de victoria, empate y derrota.</p></div></div>
               <div className="plus-page-feature"><Palette size={22} aria-hidden="true" /><div><h2>Haz tuyo el ranking</h2><p>Color para tu nombre y un borde exclusivo para tu perfil.</p></div></div>
             </div>
           </section>
@@ -41,6 +42,7 @@ export default function PlusPage() {
                 {annual && <span className="plus-page-saving">AHORRA 16.5%</span>}
                 <p className="plus-page-card-description">Sigue cada jornada con más información y dale un toque propio a tu cuenta.</p>
                 <ul>
+                  <li><Check size={16} aria-hidden="true" /><span>Predice hasta el inicio del partido · 30 minutos más que Gratis</span></li>
                   <li><Check size={16} aria-hidden="true" /><span>Desbloqueo total de pronósticos de los partidos</span></li>
                   <li><Check size={16} aria-hidden="true" /><span>Nombre personalizado y borde exclusivo de perfil</span></li>
                 </ul>

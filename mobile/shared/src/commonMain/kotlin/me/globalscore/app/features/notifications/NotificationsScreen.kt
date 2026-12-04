@@ -1,5 +1,9 @@
 package me.globalscore.app.features.notifications
 
+import me.globalscore.app.ui.EmptyContent
+
+import me.globalscore.app.ui.RefreshNotice
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -48,7 +52,7 @@ internal fun NotificationsScreen(
     openMatch: (String) -> Unit,
 ) {
     var retry by remember { mutableIntStateOf(0) }
-    var notifications by remember(database, retry) { mutableStateOf<List<JsonObject>?>(null) }
+    var notifications by remember(database) { mutableStateOf<List<JsonObject>?>(null) }
     var failed by remember(database, retry) { mutableStateOf(false) }
     LaunchedEffect(database, retry) {
         try {
@@ -82,11 +86,9 @@ internal fun NotificationsScreen(
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         AccountProgressHeader("Notificaciones", onBack)
         LocalPushSettings.current?.invoke(true)
+        if (failed) RefreshNotice("No se pudieron cargar las notificaciones.") { retry++ }
         when {
-            failed -> {
-                Text("No se pudieron cargar las notificaciones.", color = colors.error)
-                TextButton(onClick = { retry++ }) { Text("Reintentar") }
-            }
+            failed && rows == null -> EmptyContent("No hay notificaciones disponibles", Modifier.weight(1f).padding(bottom = bottomPadding))
             rows == null -> NotificationsSkeleton()
             else -> {
                 val fresh = remember(rows) { rows.count { it.text("status") == "pending" } }
@@ -97,11 +99,8 @@ internal fun NotificationsScreen(
                 NoticeFilters(filter, listOf(rows.size, fresh, finished)) { filterName = it.name }
                 key(filter) {
                     if (visible.isEmpty()) {
-                        Text(
-                            if (rows.isEmpty()) "No hay avisos en los últimos siete días."
-                            else "No hay avisos para este filtro.",
-                            color = colors.primary,
-                        )
+                        EmptyContent(if (rows.isEmpty()) "No hay notificaciones disponibles" else "No hay notificaciones disponibles en este filtro",
+                            Modifier.weight(1f).padding(bottom = bottomPadding))
                     } else {
                         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                             val showMosaic = maxWidth >= 300.dp && visible.size >= 4

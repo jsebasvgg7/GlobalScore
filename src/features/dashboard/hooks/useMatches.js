@@ -53,6 +53,7 @@ export const useMatches = (currentUser) => {
     } catch (err) {
       console.error("❌ Error al guardar predicción:", err);
       onError?.(err.message);
+      throw err;
     } finally {
       setLoading(false);
       // Remover de tracking después de 500ms para permitir re-intentos

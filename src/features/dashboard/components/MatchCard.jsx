@@ -1,3 +1,4 @@
+import { useMatchDeadline } from '@/shared/hooks/useMatchDeadline';
 import React, { useState, useEffect, useRef } from "react";
 import { CheckCircle2, Equal, TrendingDown, TrendingUp } from "lucide-react";
 import { getProbabilityTrend, hasMatchProbability } from "@/shared/utils/matchProbability";
@@ -28,17 +29,6 @@ const ClockIcon = ({ className }) => (
   </svg>
 );
 
-// ── Icono calendario ─────────────────────────────────────────
-const CalendarIcon = ({ className }) => (
-  <svg className={className} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
-    fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <rect x="3" y="4" width="18" height="18" />
-    <line x1="7" y1="2" x2="7" y2="6" />
-    <line x1="17" y1="2" x2="17" y2="6" />
-    <line x1="3" y1="10" x2="21" y2="10" />
-  </svg>
-);
-
 export default function MatchCard({ match, userPred, onPredict, isActive = false }) {
   const { theme } = useTheme();
   const leagueLogoUrl = resolveLeagueLogoUrl(match.league, theme, match.league_logo_url);
@@ -56,9 +46,7 @@ export default function MatchCard({ match, userPred, onPredict, isActive = false
     setIsSaved(userPred !== undefined);
   }, [userPred]);
 
-  const now = new Date();
-  const deadline = match.deadline ? new Date(match.deadline) : null;
-  const isPastDeadline = deadline && now >= deadline;
+  const { deadline, closed: isPastDeadline } = useMatchDeadline(match);
   const isLive = match.status === "live";
   const isDisabled = isPastDeadline || match.status !== "pending";
 
@@ -275,16 +263,17 @@ export default function MatchCard({ match, userPred, onPredict, isActive = false
             FOOTER: hora | fecha
         ══════════════════════════════ */}
         <div className="mc-footer">
-          <div className="mc-metric">
+          <div className="mc-metric" role="group" aria-label={`Cierre de pronósticos: ${deadline?.toLocaleString('es-CO', { timeZone: 'America/Bogota' }) || 'No disponible'}`}>
             <ClockIcon className="mc-metric-icon" />
-            <span className="mc-metric-val">
-              {isLive ? `${match.minute || "??"}'` : match.time || "—"}
-            </span>
+            <span className="mc-metric-val">{deadline?.toLocaleTimeString('es-CO', { timeZone: 'America/Bogota', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) || '—'}</span>
           </div>
           <div className="mc-footer-divider" />
-          <div className="mc-metric">
-            <CalendarIcon className="mc-metric-icon" />
-            <span className="mc-metric-val">{match.date || "—"}</span>
+          <div className="mc-metric" role="group" aria-label={`Inicio del partido: ${match.time || 'No disponible'}`}>
+            <span className="mc-metric-val">{match.time?.slice(0, 5) || '—'}</span>
+          </div>
+          <div className="mc-footer-divider" />
+          <div className="mc-metric" role="group" aria-label={`Fecha del partido: ${match.date || 'No disponible'}`}>
+            <span className="mc-metric-val">{match.date || '—'}</span>
           </div>
         </div>
 

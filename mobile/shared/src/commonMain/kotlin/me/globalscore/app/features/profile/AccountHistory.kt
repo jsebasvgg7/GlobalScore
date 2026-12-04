@@ -1,5 +1,9 @@
 package me.globalscore.app.features.profile
 
+import me.globalscore.app.ui.EmptyContent
+
+import me.globalscore.app.ui.RefreshNotice
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -116,7 +120,10 @@ internal fun ColumnScope.AccountHistory(repository: AccountRepository, userId: S
                 )
             }
         }
-        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f, fill = false)) {
+        if (failed) RefreshNotice("No se pudo cargar el historial.", loading, loadMore)
+        if (!loading && entries.isEmpty()) {
+            EmptyContent("No hay pronósticos disponibles en este filtro", Modifier.weight(1f).padding(bottom = bottomPadding))
+        } else BoxWithConstraints(Modifier.fillMaxWidth().weight(1f, fill = false)) {
             val columns = if (maxWidth >= 300.dp) 2 else 1
             LazyVerticalGrid(
                 columns = GridCells.Fixed(columns),
@@ -134,12 +141,11 @@ internal fun ColumnScope.AccountHistory(repository: AccountRepository, userId: S
                     }
                     failed -> item(span = { GridItemSpan(maxLineSpan) }) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                            Text("No se pudo cargar el historial.", color = colors.error)
-                            TextButton(onClick = loadMore) { Text("Reintentar") }
+                            if (entries.isEmpty()) EmptyContent("No hay pronósticos disponibles")
                         }
                     }
                     entries.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
-                        Text("No hay pronósticos para este filtro.", color = colors.primary)
+                        EmptyContent("No hay pronósticos disponibles en este filtro")
                     }
                     hasMore -> item(span = { GridItemSpan(maxLineSpan) }) {
                         Button(

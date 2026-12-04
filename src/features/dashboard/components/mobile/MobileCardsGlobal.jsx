@@ -1,3 +1,4 @@
+import { useMatchDeadline } from '@/shared/hooks/useMatchDeadline';
 import React, { useState, useEffect, useRef } from "react";
 import { CheckCircle2, Trophy, Target, Award, Star, Shield, Clock, Equal, TrendingDown, TrendingUp } from "lucide-react";
 import { getProbabilityTrend, hasMatchProbability } from "@/shared/utils/matchProbability";
@@ -115,23 +116,20 @@ function CardHeader({ logoUrl, logoEmoji, name, season, pillMod, pillLabel, live
 // ────────────────────────────────────────────────────────────────
 //  SHARED: Footer meta (hora + fecha)
 // ────────────────────────────────────────────────────────────────
-function CardFooterMeta({ time, date, isLive, minute }) {
+function CardFooterMeta({ time, date, deadline }) {
+  const closes = deadline?.toLocaleTimeString('es-CO', { timeZone: 'America/Bogota', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) || '—';
   return (
     <div className="mcg-footer">
-      <span className="mcg-meta">
-        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <span className="mcg-meta" role="group" aria-label={`Cierre de pronósticos: ${deadline?.toLocaleString('es-CO', { timeZone: 'America/Bogota' }) || 'No disponible'}`}>
+        <svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15 14" />
         </svg>
-        {isLive ? `${minute || "??"}′` : (time || "—")}
+        {closes}
       </span>
       <div className="mcg-footer-sep" />
-      <span className="mcg-meta">
-        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <rect x="3" y="4" width="18" height="18" /><line x1="7" y1="2" x2="7" y2="6" />
-          <line x1="17" y1="2" x2="17" y2="6" /><line x1="3" y1="10" x2="21" y2="10" />
-        </svg>
-        {date || "—"}
-      </span>
+      <span className="mcg-meta" role="group" aria-label={`Inicio del partido: ${time || 'No disponible'}`}>{time?.slice(0, 5) || '—'}</span>
+      <div className="mcg-footer-sep" />
+      <span className="mcg-meta" role="group" aria-label={`Fecha del partido: ${date || 'No disponible'}`}>{date || '—'}</span>
     </div>
   );
 }
@@ -198,9 +196,7 @@ export function MatchCardMobile({ match, userPred, onPredict }) {
     setIsSaved(userPred !== undefined);
   }, [userPred]);
 
-  const now = new Date();
-  const deadline = match.deadline ? new Date(match.deadline) : null;
-  const isPastDeadline = deadline && now >= deadline;
+  const { deadline, closed: isPastDeadline } = useMatchDeadline(match);
   const isLive = match.status === "live";
   const isDisabled = isPastDeadline || match.status !== "pending";
   match = useProbabilityMatch(match);
@@ -321,7 +317,7 @@ export function MatchCardMobile({ match, userPred, onPredict }) {
           probTrend={probTrend?.away} />
       </div>
 
-      <CardFooterMeta time={match.time} date={match.date} isLive={isLive} minute={match.minute} />
+      <CardFooterMeta time={match.time} date={match.date} deadline={deadline} />
     </div>
   );
 }
