@@ -72,11 +72,6 @@ function RegisterForm() {
 
     setLoading(true);
     try {
-      const { data: existing } = await supabase
-        .from("users").select("email").eq("email", email.trim().toLowerCase()).maybeSingle();
-
-      if (existing) { setError("Este correo ya está registrado"); setLoading(false); return; }
-
       const { data: authData, error: signUpError } = await supabase.auth.signUp({
         email: email.trim().toLowerCase(),
         password,
@@ -84,39 +79,46 @@ function RegisterForm() {
       });
 
       if (signUpError) {
-        setError(
-          signUpError.message.includes("already registered")
-            ? "Este correo ya está registrado"
-            : `Error: ${signUpError.message}`
-        );
+        if (signUpError.code === "over_email_send_rate_limit" || /email rate limit exceeded/i.test(signUpError.message)) {
+          setError("El servicio de verificación alcanzó temporalmente su límite de envío de correos.");
+        } else if (signUpError.status === 429) {
+          setError("El servicio está limitando temporalmente las solicitudes de registro.");
+        } else {
+          setError(
+            signUpError.message.includes("already registered")
+              ? "Este correo ya está registrado"
+              : `Error: ${signUpError.message}`
+          );
+        }
         setLoading(false);
         return;
       }
 
       if (!authData?.user) { setError("No se pudo crear la cuenta"); setLoading(false); return; }
 
-      const { error: insertError } = await supabase.from("users").insert({
-        auth_id: authData.user.id, name: name.trim(),
-        email: email.trim().toLowerCase(),
-        points: 0, predictions: 0, correct: 0,
-        monthly_points: 0, monthly_predictions: 0, monthly_correct: 0,
-        current_streak: 0, best_streak: 0, level: 1, monthly_championships: 0,
-      }).select().single();
+      if (authData.session) {
+        const { error: insertError } = await supabase.from("users").insert({
+          auth_id: authData.user.id, name: name.trim(),
+          email: email.trim().toLowerCase(),
+          points: 0, predictions: 0, correct: 0,
+          monthly_points: 0, monthly_predictions: 0, monthly_correct: 0,
+          current_streak: 0, best_streak: 0, level: 1, monthly_championships: 0,
+        }).select().single();
 
-      if (insertError && insertError.code !== "23505") {
-        try { await supabase.auth.signOut(); } catch (_) { }
-        setError("No se pudo crear el perfil. Intenta de nuevo.");
-        setLoading(false);
-        return;
+        if (insertError && insertError.code !== "23505") {
+          try { await supabase.auth.signOut(); } catch (_) { }
+          setError("No se pudo crear el perfil. Intenta de nuevo.");
+          setLoading(false);
+          return;
+        }
       }
 
-      setSuccess("¡Cuenta creada! " + (
-        authData.user.identities?.length === 0
-          ? "Redirigiendo..."
-          : "Revisa tu correo para verificar tu cuenta."
-      ));
+      setSuccess(authData.session
+        ? "¡Cuenta creada! Redirigiendo..."
+        : "Revisa tu correo para verificar tu cuenta. Si ya tienes una cuenta, inicia sesión."
+      );
       setName(""); setEmail(""); setPassword(""); setAdultConfirmed(false);
-      setTimeout(() => navigate(authData.user.identities?.length === 0 ? "/app" : "/"), 1500);
+      if (authData.session) setTimeout(() => navigate("/app"), 1500);
     } catch {
       setError("Ocurrió un error inesperado");
     } finally {

@@ -94,6 +94,8 @@ import me.globalscore.app.ui.TeamCrest
 import me.globalscore.app.features.plus.*
 import me.globalscore.app.features.plus.PlusAction
 import me.globalscore.app.features.plus.PlusScreen
+import me.globalscore.app.initialBoldPaymentReference
+import me.globalscore.app.core.supabase.EXTERNAL_PLUS_CHECKOUT
 import me.globalscore.app.features.plus.plusBackgroundColor
 
 private val Violet = Color(0xFF664AF8)
@@ -165,7 +167,9 @@ internal fun HomeScreen(
             }
         }
     }
-    var screen by rememberSaveable(authId) { mutableStateOf("Inicio") }
+    var screen by rememberSaveable(authId) {
+        mutableStateOf(if (EXTERNAL_PLUS_CHECKOUT && initialBoldPaymentReference() != null) "Plus" else "Inicio")
+    }
     var profileOrigin by rememberSaveable(authId) { mutableStateOf("Inicio") }
     var notificationsOrigin by rememberSaveable(authId) { mutableStateOf("Inicio") }
     val styleRepository = remember(database) { PlusProfileStyleRepository(database) }
@@ -434,7 +438,7 @@ internal fun HomeScreen(
                                 if (page != "Plus") Spacer(Modifier.height(8.dp))
                                 if (page == "Inicio") RefreshNoticeHost()
                                 when (page) {
-                                    "Plus" -> PlusScreen(Modifier.weight(1f), dark = dark, bottomPadding = bottomInset, onClose = { screen = plusOrigin })
+                                    "Plus" -> PlusScreen(Modifier.weight(1f), database = database, dark = dark, bottomPadding = bottomInset, onPaymentConfirmed = { refreshProbabilityPreference() }, onClose = { screen = plusOrigin })
                                     "Inicio", "Partidos" -> PullToRefreshBox(
                                         isRefreshing = dashboardLoading || (page == "Inicio" && rankingLoading),
                                         onRefresh = {

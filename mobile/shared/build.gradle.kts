@@ -8,19 +8,25 @@ plugins {
     alias(libs.plugins.composeCompiler)
 }
 
-val webEnv = providers.fileContents(rootProject.layout.projectDirectory.file("../.env")).asText
+val explicitSupabaseEnv = providers.gradleProperty("supabaseEnvFile")
+val webEnv = providers.fileContents(rootProject.layout.projectDirectory.file("../${explicitSupabaseEnv.orElse(".env").get()}")).asText
 val publicSupabaseConfig = webEnv.orElse("").map { contents ->
     contents.lineSequence()
         .map { it.split('=', limit = 2) }
         .filter { it.size == 2 && it[0].trim() in setOf("VITE_SUPABASE_URL", "VITE_SUPABASE_ANON_KEY") }
         .associate { it[0].trim() to it[1].trim().trim('"', '\'') }
 }
-val supabaseUrl = providers.environmentVariable("VITE_SUPABASE_URL")
+val supabaseUrl = if (explicitSupabaseEnv.isPresent) publicSupabaseConfig.map { it["VITE_SUPABASE_URL"].orEmpty() }
+else providers.environmentVariable("VITE_SUPABASE_URL")
     .orElse(publicSupabaseConfig.map { it["VITE_SUPABASE_URL"].orEmpty() })
-val supabaseKey = providers.environmentVariable("VITE_SUPABASE_ANON_KEY")
+val supabaseKey = if (explicitSupabaseEnv.isPresent) publicSupabaseConfig.map { it["VITE_SUPABASE_ANON_KEY"].orEmpty() }
+else providers.environmentVariable("VITE_SUPABASE_ANON_KEY")
     .orElse(publicSupabaseConfig.map { it["VITE_SUPABASE_ANON_KEY"].orEmpty() })
 
 abstract class GenerateSupabaseConfig : DefaultTask() {
+    @get:Input
+    abstract val externalCheckout: Property<Boolean>
+
     @get:Input
     abstract val projectUrl: Property<String>
 
@@ -53,6 +59,7 @@ abstract class GenerateSupabaseConfig : DefaultTask() {
 
                 internal const val SUPABASE_URL = "$url"
                 internal const val SUPABASE_PUBLIC_KEY = "$key"
+                internal const val EXTERNAL_PLUS_CHECKOUT = ${externalCheckout.get()}
                 """.trimIndent()
             )
         }
@@ -60,6 +67,7 @@ abstract class GenerateSupabaseConfig : DefaultTask() {
 }
 
 val generateSupabaseConfig by tasks.registering(GenerateSupabaseConfig::class) {
+    externalCheckout.set(providers.gradleProperty("externalPlusCheckout").map { it.toBooleanStrict() }.orElse(false))
     projectUrl.set(supabaseUrl)
     publicKey.set(supabaseKey)
     outputDirectory.set(layout.buildDirectory.dir("generated/supabase"))

@@ -72,7 +72,12 @@
 .plus-page-card-footer { border-top: 1px solid var(--plus-line); padding-top: 18px; margin-top: 30px; }
 .plus-page-card-footer p, .plus-page-note { color: var(--plus-muted); font-size: 10px; line-height: 1.8; }
 .plus-page-card-footer p { margin: 0 0 16px; }
-.plus-page-purchase { display: block; width: 100%; min-height: 46px; padding: 12px; border: 1px solid var(--plus-line); background: var(--plus-tint); color: var(--plus-muted); font: inherit; font-size: 11px; cursor: not-allowed; }
+.plus-page-actions { display: flex; align-items: stretch; gap: 10px; }
+.plus-page-purchase { display: block; flex: 1; min-width: 0; min-height: 46px; padding: 12px; border: 1px solid var(--plus-line); background: var(--plus-accent); color: var(--plus-card); font: inherit; font-size: 11px; cursor: pointer; }
+.plus-page-purchase:disabled { background: var(--plus-tint); color: var(--plus-muted); cursor: not-allowed; }
+.plus-page-refresh { display: grid; place-items: center; flex: 0 0 46px; width: 46px; min-height: 46px; padding: 0; border: 1px solid var(--plus-line); border-radius: 0; background: var(--plus-card); color: var(--plus-accent); font: inherit; cursor: pointer; }
+.plus-page-refresh:hover:not(:disabled) { background: var(--plus-tint); }
+.plus-page-refresh:disabled { opacity: .5; cursor: not-allowed; }
 .plus-page-note { margin: 18px 2px 0; }
 .plus-page a:focus-visible, .plus-page button:focus-visible { outline: 2px solid var(--plus-accent); outline-offset: 4px; }
 @keyframes plus-web-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }

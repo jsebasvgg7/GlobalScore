@@ -1,0 +1,11 @@
+project_id = "globalscore-bold-test"
+
+[functions.bold-checkout]
+enabled = true
+verify_jwt = true
+entrypoint = "./functions/bold-checkout/index.ts"
+
+[functions.bold-webhook]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/bold-webhook/index.ts"

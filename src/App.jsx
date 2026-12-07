@@ -263,7 +263,7 @@ export default function App() {
           />
 
           {/* ── Rutas protegidas ── */}
-          <Route path="/plus" element={session ? <PlusPage /> : <Navigate to="/" replace />} />
+          <Route path="/plus" element={session ? <PlusPage key={session.user.id} /> : <Navigate to="/" replace />} />
           <Route
             path="/app"
             element={session ? <DashboardPage /> : <Navigate to="/" replace />}

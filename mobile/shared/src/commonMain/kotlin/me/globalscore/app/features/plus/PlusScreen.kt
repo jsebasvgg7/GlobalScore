@@ -37,6 +37,17 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
+import io.github.jan.supabase.SupabaseClient
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.*
+import me.globalscore.app.core.supabase.EXTERNAL_PLUS_CHECKOUT
+import me.globalscore.app.initialBoldPaymentReference
 
 private val PlusViolet = Color(0xFF664AF8)
 
@@ -95,8 +106,8 @@ internal fun PlusAction(onClick: () -> Unit) {
 }
 
 private enum class PlusPlan(val title: String, val amount: String, val period: String) {
-    Monthly("Mensual", "4.99", "/mes"),
-    Annual("Anual", "49.99", "/año"),
+    Monthly("Mensual", "19.999", "/mes"),
+    Annual("Anual", "239.999", "/año"),
 }
 
 private val PlusLime = Color(0xFFD9FF78)
@@ -105,11 +116,66 @@ private val DarkPlansBackground = Brush.verticalGradient(listOf(Color(0xFF151024
 
 internal fun plusBackgroundColor(dark: Boolean): Color = if (dark) Color(0xFF151024) else Color(0xFF3D22DD)
 
-/** Visual preview only; selecting a plan does not activate a subscription. */
 @Composable
-internal fun PlusScreen(modifier: Modifier = Modifier, dark: Boolean, bottomPadding: androidx.compose.ui.unit.Dp, onClose: () -> Unit) {
+internal fun PlusScreen(modifier: Modifier = Modifier, database: SupabaseClient, dark: Boolean, bottomPadding: androidx.compose.ui.unit.Dp, onPaymentConfirmed: () -> Unit, onClose: () -> Unit) {
     var selectedName by rememberSaveable { mutableStateOf(PlusPlan.Monthly.name) }
     val selected = PlusPlan.valueOf(selectedName)
+    val repository = remember(database) { BoldRepository(database) }
+    DisposableEffect(repository) { onDispose { repository.close() } }
+    val scope = rememberCoroutineScope()
+    val uriHandler = LocalUriHandler.current
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    var plans by remember(database) { mutableStateOf<JsonArray?>(null) }
+    var environment by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var notice by remember { mutableStateOf<String?>(null) }
+    var reference by rememberSaveable { mutableStateOf(initialBoldPaymentReference()) }
+    var paymentPending by rememberSaveable { mutableStateOf(false) }
+    var reload by remember { mutableIntStateOf(0) }
+    val planId = if (selected == PlusPlan.Annual) "annual" else "monthly"
+    val offered = plans?.firstOrNull { it.jsonObject["id"]?.jsonPrimitive?.content == planId }?.jsonObject
+    val amount = offered?.get("amount_in_cents")?.jsonPrimitive?.longOrNull?.div(100)
+    val formattedAmount = amount?.toString()?.reversed()?.chunked(3)?.joinToString(".")?.reversed() ?: selected.amount
+    LaunchedEffect(repository, reload) {
+        if (!EXTERNAL_PLUS_CHECKOUT) return@LaunchedEffect
+        try {
+            val result = repository.request("plans")
+            plans = result["plans"]?.jsonArray
+            environment = result["environment"]?.jsonPrimitive?.content
+            if (reference == null) {
+                val latest = repository.request("status")
+                reference = latest["reference"]?.jsonPrimitive?.contentOrNull
+            }
+        } catch (error: Exception) {
+            if (error is CancellationException) throw error
+            notice = "Los pagos no están disponibles. Inténtalo más tarde."
+        }
+    }
+    LaunchedEffect(repository, reference, lifecycle, reload) {
+        val current = reference ?: return@LaunchedEffect
+        if (lifecycle != Lifecycle.State.RESUMED) return@LaunchedEffect
+        repeat(30) {
+            try {
+                val result = repository.request("status", reference = current)
+                val status = result["status"]?.jsonPrimitive?.content
+                val fulfilled = result["fulfilled_at"] is JsonPrimitive && result["fulfilled_at"] != JsonNull
+                if (fulfilled) onPaymentConfirmed()
+                paymentPending = status == "PENDING" && result["transaction_id"] is JsonPrimitive && result["transaction_id"] != JsonNull
+                notice = when {
+                    fulfilled -> "Pago confirmado. Tu acceso Plus está activo."
+                    status == "APPROVED" -> "Pago de prueba aprobado. No activa Plus."
+                    status == "PENDING" -> "Pago pendiente de confirmación. Puedes actualizar el estado sin volver a pagar."
+                    else -> "El pago no se completó. Puedes intentarlo de nuevo."
+                }
+                if (status != "PENDING") return@LaunchedEffect
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                notice = "No pudimos verificar el pago. Actualiza el estado para reintentar."
+                return@LaunchedEffect
+            }
+            delay(5000)
+        }
+    }
     val controlBackground = if (dark) Color(0xFF292039) else Color.White
     val controlForeground = if (dark) Color(0xFFCEBFFF) else PlusViolet
     val density = LocalDensity.current
@@ -193,11 +259,11 @@ internal fun PlusScreen(modifier: Modifier = Modifier, dark: Boolean, bottomPadd
                 }
                 Spacer(Modifier.height(18.dp))
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("$" + selected.amount, color = Color.White, fontSize = 42.sp, lineHeight = 48.sp, fontWeight = FontWeight.Bold)
-                    Text(selected.period, Modifier.padding(bottom = 5.dp), color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp)
+                    Text("$" + formattedAmount, color = Color.White, fontSize = if (selected == PlusPlan.Annual) 36.sp else 42.sp, lineHeight = 48.sp, fontWeight = FontWeight.Bold)
+                    Text("COP " + selected.period, Modifier.padding(bottom = 5.dp), color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp)
                 }
-                if (selected == PlusPlan.Annual) {
-                    Text("Equivale a US$4.17 al mes · Ahorra 16.5%", color = PlusLime, fontSize = 12.sp, lineHeight = 17.sp,
+                if (EXTERNAL_PLUS_CHECKOUT) {
+                    Text("Un pago por ${if (selected == PlusPlan.Annual) "12 meses" else "1 mes"} · Sin renovación automática", color = PlusLime, fontSize = 12.sp, lineHeight = 17.sp,
                         modifier = Modifier.padding(top = 5.dp))
                 }
                 Spacer(Modifier.height(16.dp))
@@ -215,12 +281,54 @@ internal fun PlusScreen(modifier: Modifier = Modifier, dark: Boolean, bottomPadd
                 Spacer(Modifier.height(18.dp))
                 PlusBenefit("Nombre personalizado y borde exclusivo de perfil")
                 Spacer(Modifier.height(40.dp))
-                Text("Precios previstos en US$. Suscripciones disponibles próximamente.",
+                Text(if (!EXTERNAL_PLUS_CHECKOUT) "Compras no disponibles en esta versión." else if (environment == "test") "Modo de prueba: no se realizan cobros reales ni se activa Plus." else "Pago seguro con Bold. Plus se activa después de confirmar el pago.",
                     color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp, lineHeight = 16.sp)
-                Spacer(Modifier.height(25.dp))
-                Button(onClick = onClose, modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 44.dp),
-                    shape = RoundedCornerShape(25.dp), colors = ButtonDefaults.buttonColors(containerColor = controlBackground, contentColor = controlForeground)) {
-                    Text("Volver", fontSize = 14.sp)
+                notice?.let { Text(it, color = Color.White, fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp)) }
+                if (EXTERNAL_PLUS_CHECKOUT) {
+                    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Button(onClick = {
+                            busy = true
+                            notice = null
+                            scope.launch {
+                                try {
+                                    val result = repository.request("create", plan = planId)
+                                    val url = result["checkout_url"]?.jsonPrimitive?.content ?: error("Missing checkout")
+                                    require(Regex("https://checkout[.]bold[.]co/(?:payment/)?LNK_[A-Za-z0-9_-]+").matches(url))
+                                    reference = result["reference"]?.jsonPrimitive?.content
+                                    uriHandler.openUri(url)
+                                } catch (error: Exception) {
+                                    if (error is CancellationException) throw error
+                                    notice = "No pudimos abrir el pago. Inténtalo de nuevo."
+                                } finally { busy = false }
+                            }
+                        }, enabled = offered != null && !busy && !paymentPending,
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color.White,
+                                contentColor = PlusViolet,
+                                disabledContainerColor = Color.White,
+                                disabledContentColor = PlusViolet.copy(alpha = 0.65f)
+                            )) {
+                            Text(if (busy) "Preparando pago…" else if (environment == "test") "Probar pago con Bold" else "Pagar con Bold")
+                        }
+                        OutlinedButton(onClick = { reload++ }, enabled = !busy,
+                            modifier = Modifier.size(48.dp).semantics { contentDescription = "Actualizar estado" },
+                            shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(0.dp),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = if (busy) 0.4f else 0.85f)),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White, disabledContentColor = Color.White.copy(alpha = 0.4f))) {
+                            Canvas(Modifier.size(22.dp)) {
+                                val tint = Color.White.copy(alpha = if (busy) 0.4f else 1f)
+                                drawArc(tint, 35f, 285f, false, topLeft = Offset(size.width * 0.16f, size.height * 0.16f),
+                                    size = androidx.compose.ui.geometry.Size(size.width * 0.68f, size.height * 0.68f),
+                                    style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+                                drawPath(Path().apply {
+                                    moveTo(size.width * 0.61f, size.height * 0.15f)
+                                    lineTo(size.width * 0.82f, size.height * 0.22f)
+                                    lineTo(size.width * 0.82f, size.height * 0.02f)
+                                }, tint, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -229,7 +337,7 @@ internal fun PlusScreen(modifier: Modifier = Modifier, dark: Boolean, bottomPadd
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {
-            Text("Próximamente", color = Color.White, fontSize = 12.sp, lineHeight = 16.sp)
+            Text(if (environment == "test") "Pruebas" else if (plans != null) "Bold" else "Próximamente", color = Color.White, fontSize = 12.sp, lineHeight = 16.sp)
             Spacer(Modifier.size(7.dp).background(PlusLime, CircleShape))
         }
         }

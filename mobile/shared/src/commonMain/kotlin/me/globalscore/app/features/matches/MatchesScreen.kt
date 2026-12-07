@@ -252,7 +252,9 @@ private fun MatchCard(
     val colors = MaterialTheme.colorScheme
     val canEdit = !closed
     var showKnockoutHelp by remember(match.id) { mutableStateOf(false) }
-    fun update(value: PredictionDraft) = autosave.update(match, value)
+    fun update(value: PredictionDraft) {
+        if (!match.isClosed()) autosave.update(match, value)
+    }
     val showProbabilities = probabilities && match.homeProbability != null &&
         match.drawProbability != null && match.awayProbability != null
 
@@ -522,7 +524,7 @@ internal fun RetroScoreButton(glyph: String, label: String, enabled: Boolean, fi
                 indication = null,
                 enabled = enabled,
                 role = Role.Button,
-                onClick = onClick,
+                onClick = { if (enabled) onClick() },
             )
             .semantics { contentDescription = label },
     ) {

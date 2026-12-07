@@ -1,12 +1,65 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, BadgeCheck, Check, Palette, Clock, ChartNoAxesCombined } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, Check, Palette, Clock, ChartNoAxesCombined, RefreshCw } from 'lucide-react';
 import { useProbabilityAccess } from '@/shared/hooks/useProbabilityPreference';
 import './PlusPage.css';
+import { supabase } from '@/shared/services/supabase/client';
+import { startBoldCheckout, boldRequest } from './bold';
 
 export default function PlusPage() {
   const [annual, setAnnual] = useState(false);
   const { active, loaded } = useProbabilityAccess();
+  const [plans, setPlans] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [payment, setPayment] = useState(null);
+  const [environment, setEnvironment] = useState(null);
+  const [reload, setReload] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    let timer;
+    setPlans(null);
+    setPayment(null);
+    setMessage('');
+    const load = async () => {
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user || !alive) return;
+        const result = await boldRequest({ action: 'plans' });
+        if (!alive) return;
+        setPlans(result.plans);
+        setEnvironment(result.environment);
+        let reference = new URLSearchParams(window.location.search).get('payment_reference');
+        let attempts = 0;
+        const check = async () => {
+          try {
+            const current = await boldRequest({ action: 'status', reference });
+            if (!alive) return;
+            if (!current.reference) return;
+            reference = current.reference;
+            setPayment(current);
+            setMessage('');
+            if (current.status === 'APPROVED' || ['DECLINED', 'VOIDED', 'ERROR'].includes(current.status)) {
+              if (current.fulfilled_at) window.dispatchEvent(new Event('globalscore:plus-updated'));
+            } else if (++attempts < 30) timer = setTimeout(check, 5000);
+          } catch (error) { if (alive) setMessage(error.message); }
+        };
+        await check();
+      } catch (error) { if (alive) setMessage(error.message); }
+    };
+    load();
+    const onIdentity = () => { alive = false; clearTimeout(timer); setPlans(null); setPayment(null); };
+    window.addEventListener('globalscore:identity-session', onIdentity);
+    return () => { alive = false; clearTimeout(timer); window.removeEventListener('globalscore:identity-session', onIdentity); };
+  }, [reload]);
+  const plan = plans?.find((item) => item.id === (annual ? 'annual' : 'monthly'));
+  const price = new Intl.NumberFormat('es-CO').format((plan?.amount_in_cents ?? (annual ? 23999900 : 1999900)) / 100);
+  const purchase = async () => {
+    setBusy(true);
+    setMessage('');
+    try { await startBoldCheckout(annual ? 'annual' : 'monthly'); }
+    catch (error) { setMessage(error.message); setBusy(false); }
+  };
   return (
     <main className="plus-page" aria-labelledby="plus-title">
       <div className="plus-page-inner">
@@ -34,12 +87,11 @@ export default function PlusPage() {
               </div>
             </div>
             <div className="plus-page-card">
-              <div className="plus-page-status"><i aria-hidden="true" />{loaded && active ? 'PLUS ACTIVO' : 'PRÓXIMAMENTE'}</div>
+              <div className="plus-page-status"><i aria-hidden="true" />{loaded && active ? 'PLUS ACTIVO' : environment === 'test' ? 'PAGOS DE PRUEBA' : plans ? 'ELIGE PLUS' : 'PRÓXIMAMENTE'}</div>
               <div className="plus-page-card-content">
                 <h2>GlobalScore <span>plus</span></h2>
-                <div className="plus-page-price" aria-live="polite"><span>${annual ? '49.99' : '4.99'}</span><small>USD / {annual ? 'año' : 'mes'}</small></div>
-                <p className="plus-page-billing">{annual ? 'US$49.99 al año · Equivale a US$4.17 / mes' : 'Facturación mensual · US$4.99 al mes'}</p>
-                {annual && <span className="plus-page-saving">AHORRA 16.5%</span>}
+                <div className="plus-page-price" aria-live="polite"><span>${price}</span><small>COP / {annual ? 'año' : 'mes'}</small></div>
+                <p className="plus-page-billing">Un pago por {annual ? '12 meses' : '1 mes'} · Sin renovación automática</p>
                 <p className="plus-page-card-description">Sigue cada jornada con más información y dale un toque propio a tu cuenta.</p>
                 <ul>
                   <li><Check size={16} aria-hidden="true" /><span>Predice hasta el inicio del partido · 30 minutos más que Gratis</span></li>
@@ -47,8 +99,13 @@ export default function PlusPage() {
                   <li><Check size={16} aria-hidden="true" /><span>Nombre personalizado y borde exclusivo de perfil</span></li>
                 </ul>
                 <div className="plus-page-card-footer">
-                  <p>Precios previstos en US$. Las compras todavía no están disponibles.</p>
-                  <button type="button" className="plus-page-purchase" disabled>Suscripciones próximamente</button>
+                  <p>{environment === 'test' ? 'Modo de prueba: no se realizan cobros reales ni se activa Plus.' : 'Pago seguro con Bold. Plus se activa después de confirmar tu pago.'}</p>
+                  {payment && <p role="status">{payment.fulfilled_at ? 'Pago confirmado. Tu acceso Plus está activo.' : payment.status === 'APPROVED' ? 'Pago de prueba aprobado. No activa Plus.' : payment.status === 'PENDING' ? 'Tu pago está pendiente de confirmación. Puedes revisar su estado sin volver a pagar.' : 'El pago no se completó. Puedes intentarlo de nuevo.'}</p>}
+                  {message && <p role="alert">{message}</p>}
+                  <div className="plus-page-actions">
+                    <button type="button" className="plus-page-purchase" disabled={!plan || busy || (payment?.status === 'PENDING' && Boolean(payment.transaction_id))} onClick={purchase}>{busy ? 'Preparando pago…' : !plan ? 'Pagos no disponibles' : environment === 'test' ? 'Probar pago con Bold' : 'Pagar con Bold'}</button>
+                    <button type="button" className="plus-page-refresh" aria-label="Actualizar estado" title="Actualizar estado" onClick={() => setReload((value) => value + 1)} disabled={busy}><RefreshCw size={18} aria-hidden="true" /></button>
+                  </div>
                 </div>
               </div>
             </div>

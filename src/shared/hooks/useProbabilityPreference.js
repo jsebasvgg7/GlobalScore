@@ -72,12 +72,14 @@ export const useProbabilitySession = (currentUser, authenticatedId) => {
     const timer = setInterval(refresh, 60_000);
     const onVisible = () => { if (document.visibilityState === 'visible') refresh(); };
     window.addEventListener('focus', refresh);
+    window.addEventListener('globalscore:plus-updated', refresh);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       alive = false;
       clearInterval(timer);
       clearTimeout(expiryTimer);
       window.removeEventListener('focus', refresh);
+      window.removeEventListener('globalscore:plus-updated', refresh);
       document.removeEventListener('visibilitychange', onVisible);
       publish(empty());
     };

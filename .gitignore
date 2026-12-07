@@ -1,6 +1,9 @@
 node_modules
 dist
 .env
+.env.*.local
+supabase/functions/.env.*
+!supabase/functions/.env.*.example
 .vscode
 *.log
 *.txt
