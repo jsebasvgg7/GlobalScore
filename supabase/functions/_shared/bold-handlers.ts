@@ -304,6 +304,33 @@ export function createWebhookHandler(
       if (error) throw error;
       if (!order) return Response.json({ received: true });
       if (!order.provider_link_id) return new Response(null, { status: 503 });
+      if (event.type === "VOID_APPROVED" && config.environment === "prod") {
+        const transactionId = event.data.payment_id;
+        const amount = event.data.amount;
+        if (
+          typeof transactionId !== "string" ||
+          !/^[A-Za-z0-9_-]{1,200}$/.test(transactionId) ||
+          (event.subject !== undefined && event.subject !== transactionId) ||
+          (order.transaction_id !== null && order.transaction_id !== transactionId) ||
+          !isRecord(amount) || amount.currency !== order.currency ||
+          typeof amount.total !== "number" ||
+          !Number.isSafeInteger(amount.total * 100) ||
+          amount.total * 100 !== order.amount_in_cents
+        ) return new Response(null, { status: 400 });
+        const link = await getPaymentLink(order, config);
+        if (
+          !["PAID", "CANCELLED"].includes(link.provider_status) ||
+          (link.transaction_id !== null && link.transaction_id !== transactionId) ||
+          (link.transaction_id === null && order.transaction_id !== transactionId)
+        ) return new Response(null, { status: 409 });
+        const { error: voidError } = await db.rpc("apply_bold_transaction", {
+          ...transactionArguments(link),
+          p_transaction_id: transactionId,
+          p_status: "VOIDED",
+        });
+        if (voidError) throw voidError;
+        return Response.json({ received: true });
+      }
       await refreshPayment(db, order, config);
       return Response.json({ received: true });
     } catch (error) {

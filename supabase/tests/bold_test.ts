@@ -97,6 +97,7 @@ function fixture(
     missing?: boolean;
     creating?: boolean;
     provider?: object;
+    savedOrder?: Partial<typeof order>;
   } = {},
 ) {
   const testConfig = { ...config, environment: settings.environment || "test" };
@@ -104,6 +105,7 @@ function fixture(
     ...order,
     environment: testConfig.environment,
     provider_link_id: settings.creating ? null : order.provider_link_id,
+    ...settings.savedOrder,
   };
   const calls: {
     path: string;
@@ -946,4 +948,79 @@ Deno.test("void webhook applies only the independently verified provider state",
       f.restore();
     }
   }
+});
+
+Deno.test("signed production void overrides a paid link only for the bound transaction", async () => {
+  for (const status of ["PAID", "CANCELLED"]) {
+    const f = fixture({
+      environment: "prod",
+      savedOrder: { status: "APPROVED", transaction_id: "TX_123", fulfilled_at: "2026-12-07T12:00:00Z" },
+      provider: { status, transaction_id: status === "PAID" ? "TX_123" : null },
+    });
+    try {
+      const response = await createWebhookHandler(() => f.db, () => f.config)(
+        signedEvent("prod", { amount: { currency: "COP", total: 19999 } }, "VOID_APPROVED"),
+      );
+      assert(response.status === 200 && f.rpc.length === 1);
+      assert(f.rpc[0].p_status === "VOIDED" && f.rpc[0].p_transaction_id === "TX_123");
+      assert(f.calls.some((call) => call.path.endsWith("/LNK_test123") && call.method === "GET"));
+    } finally { f.restore(); }
+  }
+});
+
+Deno.test("production void rejects mismatched signed event data without applying SQL", async () => {
+  for (const data of [
+    { payment_id: "TX_other" },
+    { payment_id: null },
+    { amount: { currency: "USD", total: 19999 } },
+    { amount: { currency: "COP", total: 1 } },
+    { amount: { currency: "COP", total: "19999" } },
+    { amount: null },
+    { merchant_id: "OTHER" },
+  ]) {
+    const f = fixture({ environment: "prod", savedOrder: { status: "APPROVED", transaction_id: "TX_123" } });
+    try {
+      const response = await createWebhookHandler(() => f.db, () => f.config)(
+        signedEvent("prod", { amount: { currency: "COP", total: 19999 }, ...data }, "VOID_APPROVED"),
+      );
+      assert([400, 401].includes(response.status) && f.rpc.length === 0);
+    } finally { f.restore(); }
+  }
+});
+
+Deno.test("production void rejects provider mismatches and inconclusive states", async () => {
+  for (const provider of [
+    { transaction_id: "TX_other" },
+    { reference: "other" },
+    { id: "LNK_other" },
+    { total: 1 },
+    { currency: "USD" },
+    { is_sandbox: true },
+    { status: "PROCESSING" },
+    { status: "EXPIRED" },
+  ]) {
+    const f = fixture({ environment: "prod", savedOrder: { transaction_id: "TX_123" }, provider });
+    try {
+      const response = await createWebhookHandler(() => f.db, () => f.config)(
+        signedEvent("prod", { amount: { currency: "COP", total: 19999 } }, "VOID_APPROVED"),
+      );
+      assert([409, 503].includes(response.status) && f.rpc.length === 0);
+    } finally { f.restore(); }
+  }
+});
+
+Deno.test("production void rejects sandbox signature and forwards duplicates and late approvals to SQL", async () => {
+  const f = fixture({ environment: "prod", savedOrder: { transaction_id: "TX_123", status: "APPROVED" } });
+  const handler = createWebhookHandler(() => f.db, () => f.config);
+  const data = { amount: { currency: "COP", total: 19999 } };
+  try {
+    assert((await handler(signedEvent("test", data, "VOID_APPROVED"))).status === 401);
+    assert(f.rpc.length === 0);
+    for (let i = 0; i < 2; i++) {
+      assert((await handler(signedEvent("prod", data, "VOID_APPROVED"))).status === 200);
+    }
+    assert(f.rpc.every((call) => call.p_status === "VOIDED"));
+    assert((await handler(signedEvent("prod", {}, "SALE_APPROVED"))).status === 200);
+    assert(f.rpc.at(-1)?.p_status === "APPROVED");
+  } finally { f.restore(); }
 });
