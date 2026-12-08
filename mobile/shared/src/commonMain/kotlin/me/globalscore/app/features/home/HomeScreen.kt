@@ -317,7 +317,7 @@ internal fun HomeScreen(
         }
     }
     LaunchedEffect(repository, authId, preferenceUserId, screen, lifecycleState) {
-        if (screen in listOf("Partidos", "Inicio") && lifecycleState == Lifecycle.State.RESUMED) {
+        if (screen in listOf("Partidos", "Inicio", "Plus") && lifecycleState == Lifecycle.State.RESUMED) {
             while (true) {
                 refreshProbabilityPreference()
                 delay(60_000)
@@ -479,7 +479,7 @@ internal fun HomeScreen(
                                 if (page != "Plus") Spacer(Modifier.height(8.dp))
                                 if (page == "Inicio") RefreshNoticeHost()
                                 when (page) {
-                                    "Plus" -> PlusScreen(Modifier.weight(1f), database = database, authId = authId, pendingReference = pendingPurchase, onReferenceChanged = { pendingPurchase = it }, dark = dark, bottomPadding = bottomInset, onPaymentConfirmed = { reference ->
+                                    "Plus" -> PlusScreen(Modifier.weight(1f), database = database, authId = authId, plusActive = plusActive, accessLoaded = plusAccessLoaded, accessError = probabilityPreferenceError != null, onRefreshAccess = ::refreshProbabilityPreference, pendingReference = pendingPurchase, onReferenceChanged = { pendingPurchase = it }, dark = dark, bottomPadding = bottomInset, onPaymentConfirmed = { reference ->
                                         if (!hasWelcomedPlusPurchase(welcomedPlusReference, reference)) {
                                             pendingPlusWelcome = reference
                                             refreshedPlusReference = null

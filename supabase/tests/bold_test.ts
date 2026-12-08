@@ -98,6 +98,7 @@ function fixture(
     creating?: boolean;
     provider?: object;
     savedOrder?: Partial<typeof order>;
+    access?: { expires_at: string; revoked: boolean };
   } = {},
 ) {
   const testConfig = { ...config, environment: settings.environment || "test" };
@@ -150,7 +151,9 @@ function fixture(
         role: "authenticated",
       });
     }
-    if (url.pathname === "/rest/v1/plus_access") return Response.json([]);
+    if (url.pathname === "/rest/v1/plus_access") {
+      return Response.json(settings.access ? [settings.access] : []);
+    }
     if (url.pathname === "/rest/v1/rpc/apply_bold_transaction") {
       rpc.push(body);
       saved = {
@@ -1023,4 +1026,71 @@ Deno.test("production void rejects sandbox signature and forwards duplicates and
     assert((await handler(signedEvent("prod", {}, "SALE_APPROVED"))).status === 200);
     assert(f.rpc.at(-1)?.p_status === "APPROVED");
   } finally { f.restore(); }
+});
+
+Deno.test("checkout blocks active Plus for web and native without creating orders or provider links", async () => {
+  for (const checkout_client of ["web", "native"]) {
+    for (
+      const expires_at of [
+        new Date(Date.now() + 86400000).toISOString(),
+        "9999-12-31T00:00:00Z",
+      ]
+    ) {
+      const f = fixture({
+        creating: true,
+        environment: "prod",
+        access: { expires_at, revoked: false },
+      });
+      try {
+        const response = await createCheckoutHandler(
+          () => f.db,
+          () => f.config,
+        )(checkoutRequest({
+          action: "create",
+          plan: "monthly",
+          checkout_client,
+        }));
+        assert(response.status === 409);
+        assert((await response.json()).error.includes("Plus activo"));
+        assert(
+          !f.calls.some((call) => call.path === "/rest/v1/plus_payment_orders"),
+        );
+        assert(!f.calls.some((call) => call.path.startsWith("/online/")));
+      } finally {
+        f.restore();
+      }
+    }
+  }
+});
+
+Deno.test("checkout allows expired or revoked Plus to purchase again", async () => {
+  for (
+    const access of [
+      { expires_at: new Date(Date.now() - 1000).toISOString(), revoked: false },
+      {
+        expires_at: new Date(Date.now() + 86400000).toISOString(),
+        revoked: true,
+      },
+    ]
+  ) {
+    const f = fixture({
+      creating: true,
+      environment: "prod",
+      access,
+      provider: { status: "ACTIVE", transaction_id: null },
+    });
+    try {
+      const response = await createCheckoutHandler(() => f.db, () => f.config)(
+        checkoutRequest({ action: "create", plan: "monthly" }),
+      );
+      assert(response.status === 200);
+      assert(
+        f.calls.some((call) =>
+          call.path === "/online/link/v1" && call.method === "POST"
+        ),
+      );
+    } finally {
+      f.restore();
+    }
+  }
 });

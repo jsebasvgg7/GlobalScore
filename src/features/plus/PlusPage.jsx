@@ -4,7 +4,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { ArrowLeft, BadgeCheck, Check, Palette, Clock, ChartNoAxesCombined, RefreshCw } from 'lucide-react';
 import { useProbabilityAccess, refreshPlusBenefits } from '@/shared/hooks/useProbabilityPreference';
 import './PlusPage.css';
-import { claimPlusWelcome, isFulfilledPurchase } from './activation';
+import { claimPlusWelcome, isFulfilledPurchase, plusPurchaseAccessLabel } from './activation';
 import PlusActivationModal from './components/PlusActivationModal';
 import LegalLinks from '@/features/legal/LegalLinks';
 import Footer from '@/shared/layout/Footer';
@@ -17,7 +17,8 @@ export default function PlusPage() {
   const location = useLocation();
   const [welcome, setWelcome] = useState(null);
   const [annual, setAnnual] = useState(false);
-  const { active, loaded } = useProbabilityAccess();
+  const { active, loaded, error: accessError } = useProbabilityAccess();
+  const accessLabel = plusPurchaseAccessLabel({ active, loaded, error: accessError });
   const [plans, setPlans] = useState(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -77,6 +78,7 @@ export default function PlusPage() {
   const plan = plans?.find((item) => item.id === (annual ? 'annual' : 'monthly'));
   const price = new Intl.NumberFormat('es-CO').format((plan?.amount_in_cents ?? (annual ? 23999900 : 1999900)) / 100);
   const purchase = async () => {
+    if (accessLabel || !plan || busy) return;
     setBusy(true);
     setMessage('');
     try { await startBoldCheckout(annual ? 'annual' : 'monthly'); }
@@ -122,12 +124,12 @@ export default function PlusPage() {
                   <li><Check size={16} aria-hidden="true" /><span>Nombre personalizado y borde exclusivo de perfil</span></li>
                 </ul>
                 <div className="plus-page-card-footer">
-                  <p>{environment === 'test' ? 'Modo de prueba: no se realizan cobros reales ni se activa Plus.' : 'Pago seguro con Bold. Plus se activa después de confirmar tu pago.'}</p>
+                  <p>{active ? 'Tu Plus ya está activo. Podrás volver a comprar cuando venza.' : environment === 'test' ? 'Modo de prueba: no se realizan cobros reales ni se activa Plus.' : 'Pago seguro con Bold. Plus se activa después de confirmar tu pago.'}</p>
                   {payment && <p role="status">{payment.status === 'APPROVED' && payment.fulfilled_at && active ? 'Pago confirmado. Tu acceso Plus está activo.' : payment.status === 'APPROVED' ? payment.environment === 'test' ? 'Pago de prueba aprobado. No activa Plus.' : 'Pago aprobado. Esperando la activación de Plus.' : payment.status === 'PENDING' ? 'Tu pago está pendiente de confirmación. Puedes revisar su estado sin volver a pagar.' : 'El pago no se completó. Puedes intentarlo de nuevo.'}</p>}
                   {message && <p role="alert">{message}</p>}
                   <div className="plus-page-actions">
-                    <button type="button" className="plus-page-purchase" disabled={!plan || busy || (payment?.status === 'PENDING' && Boolean(payment.transaction_id))} onClick={purchase}>{busy ? 'Preparando pago…' : !plan ? 'Pagos no disponibles' : environment === 'test' ? 'Probar pago con Bold' : 'Pagar con Bold'}</button>
-                    <button type="button" className="plus-page-refresh" aria-label="Actualizar estado" title="Actualizar estado" onClick={() => setReload((value) => value + 1)} disabled={busy}><RefreshCw size={18} aria-hidden="true" /></button>
+                    <button type="button" className="plus-page-purchase" disabled={Boolean(accessLabel) || !plan || busy || (payment?.status === 'PENDING' && Boolean(payment.transaction_id))} onClick={purchase}>{accessLabel || (busy ? 'Preparando pago…' : !plan ? 'Pagos no disponibles' : environment === 'test' ? 'Probar pago con Bold' : 'Pagar con Bold')}</button>
+                    <button type="button" className="plus-page-refresh" aria-label="Actualizar estado" title="Actualizar estado" onClick={() => { setReload((value) => value + 1); refreshPlusBenefits(); }} disabled={busy}><RefreshCw size={18} aria-hidden="true" /></button>
                   </div>
                 </div>
               </div>

@@ -119,9 +119,10 @@ private val DarkPlansBackground = Brush.verticalGradient(listOf(Color(0xFF151024
 internal fun plusBackgroundColor(dark: Boolean): Color = if (dark) Color(0xFF151024) else Color(0xFF3D22DD)
 
 @Composable
-internal fun PlusScreen(modifier: Modifier = Modifier, database: SupabaseClient, authId: String, pendingReference: String?, onReferenceChanged: (String?) -> Unit, dark: Boolean, bottomPadding: androidx.compose.ui.unit.Dp, onPaymentConfirmed: (String) -> Unit, onClose: () -> Unit) {
+internal fun PlusScreen(modifier: Modifier = Modifier, database: SupabaseClient, authId: String, plusActive: Boolean, accessLoaded: Boolean, accessError: Boolean, onRefreshAccess: () -> Unit, pendingReference: String?, onReferenceChanged: (String?) -> Unit, dark: Boolean, bottomPadding: androidx.compose.ui.unit.Dp, onPaymentConfirmed: (String) -> Unit, onClose: () -> Unit) {
     var selectedName by rememberSaveable { mutableStateOf(PlusPlan.Monthly.name) }
     val selected = PlusPlan.valueOf(selectedName)
+    val accessLabel = plusPurchaseAccessLabel(plusActive, accessLoaded, accessError)
     val repository = remember(database, authId) { BoldRepository(database, authId) }
     DisposableEffect(repository) { onDispose { repository.close() } }
     val scope = rememberCoroutineScope()
@@ -287,12 +288,13 @@ internal fun PlusScreen(modifier: Modifier = Modifier, database: SupabaseClient,
                 Spacer(Modifier.height(16.dp))
                 LegalLinks(contentColor = Color.White)
                 Spacer(Modifier.height(24.dp))
-                Text(if (!EXTERNAL_PLUS_CHECKOUT) "Compras no disponibles en esta versión." else if (environment == "test") "Modo de prueba: no se realizan cobros reales ni se activa Plus." else "Pago seguro con Bold. Plus se activa después de confirmar el pago.",
+                Text(if (plusActive) "Tu Plus ya está activo. Podrás volver a comprar cuando venza." else if (!EXTERNAL_PLUS_CHECKOUT) "Compras no disponibles en esta versión." else if (environment == "test") "Modo de prueba: no se realizan cobros reales ni se activa Plus." else "Pago seguro con Bold. Plus se activa después de confirmar el pago.",
                     color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp, lineHeight = 16.sp)
                 notice?.let { Text(it, color = Color.White, fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp)) }
                 if (EXTERNAL_PLUS_CHECKOUT) {
                     Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Button(onClick = {
+                            if (accessLabel != null || offered == null || busy || paymentPending) return@Button
                             busy = true
                             notice = null
                             scope.launch {
@@ -308,7 +310,7 @@ internal fun PlusScreen(modifier: Modifier = Modifier, database: SupabaseClient,
                                     notice = "No pudimos abrir el pago. Inténtalo de nuevo."
                                 } finally { busy = false }
                             }
-                        }, enabled = offered != null && !busy && !paymentPending,
+                        }, enabled = accessLabel == null && offered != null && !busy && !paymentPending,
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = Color.White,
@@ -316,9 +318,9 @@ internal fun PlusScreen(modifier: Modifier = Modifier, database: SupabaseClient,
                                 disabledContainerColor = Color.White,
                                 disabledContentColor = PlusViolet.copy(alpha = 0.65f)
                             )) {
-                            Text(if (busy) "Preparando pago…" else if (environment == "test") "Probar pago con Bold" else "Pagar con Bold")
+                            Text(accessLabel ?: if (busy) "Preparando pago…" else if (offered == null) "Pagos no disponibles" else if (environment == "test") "Probar pago con Bold" else "Pagar con Bold")
                         }
-                        OutlinedButton(onClick = { reload++ }, enabled = !busy,
+                        OutlinedButton(onClick = { reload++; onRefreshAccess() }, enabled = !busy,
                             modifier = Modifier.size(48.dp).semantics { contentDescription = "Actualizar estado" },
                             shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(0.dp),
                             border = BorderStroke(1.dp, Color.White.copy(alpha = if (busy) 0.4f else 0.85f)),

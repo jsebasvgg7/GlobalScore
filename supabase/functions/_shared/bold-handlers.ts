@@ -162,9 +162,11 @@ export function createCheckoutHandler(
       if (accessError) throw accessError;
       if (
         access && !access.revoked &&
-        Date.parse(access.expires_at) >= Date.parse("9999-01-01")
+        Date.parse(access.expires_at) > Date.now()
       ) {
-        return reply(409, { error: "Tu cuenta ya tiene Plus permanente." });
+        return reply(409, {
+          error: "Tu cuenta ya tiene Plus activo. Podrás volver a comprar cuando venza.",
+        });
       }
       const { data: pending, error: pendingError } = await db.from(
         "plus_payment_orders",

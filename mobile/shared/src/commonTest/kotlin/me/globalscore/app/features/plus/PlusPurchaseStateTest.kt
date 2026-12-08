@@ -1,12 +1,22 @@
 package me.globalscore.app.features.plus
 
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 class PlusPurchaseStateTest {
+    @Test
+    fun blocksPurchaseForActiveOrUnverifiedAccessAndAllowsExpiredAccess() {
+        assertEquals("Plus activo", plusPurchaseAccessLabel(true, true, false))
+        assertEquals("Verificando Plus…", plusPurchaseAccessLabel(false, false, false))
+        assertEquals("Acceso sin verificar", plusPurchaseAccessLabel(false, true, true))
+        assertNull(plusPurchaseAccessLabel(false, true, false))
+    }
+
     @Test
     fun requiresApprovedFulfilledProductionPayment() {
         fun payment(status: String, environment: String, fulfilled: String?) = buildJsonObject {

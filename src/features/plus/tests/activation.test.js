@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { claimPlusWelcome } from '../activation.js';
+import { claimPlusWelcome, plusPurchaseAccessLabel } from '../activation.js';
 
 const approved = { reference: 'purchase-a', status: 'APPROVED', environment: 'prod', fulfilled_at: '2026-12-08T00:00:00Z' };
 function setup() {
@@ -47,4 +47,11 @@ test('identity changes during the benefit refresh prevent the welcome', async ()
   finish(true);
   assert.equal(await result, false);
   assert.equal(await claimPlusWelcome(flow), true);
+});
+
+test('purchase stays blocked for active or unverified access and unlocks after expiry', () => {
+  assert.equal(plusPurchaseAccessLabel({ active: true, loaded: true, error: false }), 'Plus activo');
+  assert.equal(plusPurchaseAccessLabel({ active: false, loaded: false, error: false }), 'Verificando Plus…');
+  assert.equal(plusPurchaseAccessLabel({ active: false, loaded: true, error: true }), 'Acceso sin verificar');
+  assert.equal(plusPurchaseAccessLabel({ active: false, loaded: true, error: false }), null);
 });

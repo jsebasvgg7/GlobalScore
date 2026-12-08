@@ -17,3 +17,10 @@ internal fun recordWelcomedPlusPurchase(history: String?, reference: String): St
 
 internal fun canWelcomePlusPurchase(history: String?, reference: String, active: Boolean, refreshedReference: String?): Boolean =
     active && refreshedReference == reference && !hasWelcomedPlusPurchase(history, reference)
+
+internal fun plusPurchaseAccessLabel(active: Boolean, loaded: Boolean, error: Boolean): String? = when {
+    active -> "Plus activo"
+    error -> "Acceso sin verificar"
+    !loaded -> "Verificando Plus…"
+    else -> null
+}

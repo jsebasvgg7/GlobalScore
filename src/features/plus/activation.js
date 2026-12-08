@@ -12,3 +12,10 @@ export async function claimPlusWelcome({ payment, owner, refresh, currentOwner, 
   try { storage.setItem(key, JSON.stringify([...references, payment.reference])); } catch { return false; }
   return true;
 }
+
+export function plusPurchaseAccessLabel({ active, loaded, error }) {
+  if (active) return 'Plus activo';
+  if (error) return 'Acceso sin verificar';
+  if (!loaded) return 'Verificando Plus…';
+  return null;
+}
