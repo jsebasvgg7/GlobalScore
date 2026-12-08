@@ -1,3 +1,4 @@
+import { paths } from '@/shared/routing/paths';
 import { localMatchTime, kickoffInstant } from '@/shared/utils/localMatchTime';
 import { predictionClosed } from '@/shared/utils/predictionDeadline';
 import { useProbabilityAccess } from '@/shared/hooks/useProbabilityPreference';
@@ -104,11 +105,11 @@ export default function DashboardPage() {
 
   const handleNavigate = (section) => {
     switch (section) {
-      case "profile": navigate("/profile"); break;
-      case "ranking": navigate("/ranking"); break;
-      case "stats": navigate("/stats"); break;
-      case "world": navigate("/world"); break;
-      case "notifications": navigate("/notifications"); break;
+      case "profile": navigate(paths.profile); break;
+      case "ranking": navigate(paths.ranking); break;
+      case "stats": navigate(paths.stats); break;
+      case "world": navigate(paths.world); break;
+      case "notifications": navigate(paths.notifications); break;
       default: break;
     }
   };

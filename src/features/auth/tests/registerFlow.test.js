@@ -2,6 +2,7 @@ import test, { before } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
+import { paths } from '../../../shared/routing/paths.js';
 import { transformWithEsbuild } from 'vite';
 
 const sourcePath = new URL('../page/RegisterPage.jsx', import.meta.url);
@@ -58,6 +59,7 @@ function formFixture({ session = null, user = { id: 'fixture-user', identities: 
     'lucide-react': Object.fromEntries(['Eye', 'EyeOff', 'Lock', 'Mail', 'User'].map((name) => [name, () => null])),
     '@/shared/services/supabase/client': { supabase: client },
     './Auth.css': {},
+    '@/shared/routing/paths': { paths },
   };
   const module = { exports: {} };
   vm.runInNewContext(code, {
@@ -112,7 +114,7 @@ test('signup with a session inserts the profile of the authenticated identity', 
   assert.equal(fixture.calls.signOut, 0);
   assert.match(fixture.states[7], /Redirigiendo/);
   fixture.runTimers();
-  assert.deepEqual(fixture.calls.navigation, ['/app']);
+  assert.deepEqual(fixture.calls.navigation, [paths.dashboard]);
 });
 
 test('a profile already created by the session controller does not fail registration', async () => {
@@ -121,7 +123,7 @@ test('a profile already created by the session controller does not fail registra
   assert.equal(fixture.calls.signOut, 0);
   assert.equal(fixture.states[6], '');
   fixture.runTimers();
-  assert.deepEqual(fixture.calls.navigation, ['/app']);
+  assert.deepEqual(fixture.calls.navigation, [paths.dashboard]);
 });
 
 test('profile permission failure ends the session without a success message or redirect', async () => {

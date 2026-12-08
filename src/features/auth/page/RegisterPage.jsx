@@ -1,3 +1,4 @@
+import { paths } from '@/shared/routing/paths';
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Eye, EyeOff, Lock, Mail, User } from "lucide-react";
@@ -118,7 +119,7 @@ function RegisterForm() {
         : "Revisa tu correo para verificar tu cuenta. Si ya tienes una cuenta, inicia sesión."
       );
       setName(""); setEmail(""); setPassword(""); setAdultConfirmed(false);
-      if (authData.session) setTimeout(() => navigate("/app"), 1500);
+      if (authData.session) setTimeout(() => navigate(paths.dashboard), 1500);
     } catch {
       setError("Ocurrió un error inesperado");
     } finally {

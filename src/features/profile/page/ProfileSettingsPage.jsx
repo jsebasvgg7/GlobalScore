@@ -1,7 +1,8 @@
+import { paths } from '@/shared/routing/paths';
 import { PlusAvatar, PlusName, PlusProfileCustomizer } from '@/shared/ui/PlusProfileStyle';
 import { useProbabilityAccess } from '@/shared/hooks/useProbabilityPreference';
 import { Link } from 'react-router-dom';
-import React, { useState } from 'react';
+import React, { lazy, Suspense, useState } from 'react';
 import {
   User, Bell, Shield, Database, Info,
   Trophy, Heart, Globe, Crown, Edit2, List,
@@ -15,10 +16,8 @@ import {
 } from 'lucide-react';
 
 import { ToastContainer, useToast } from '@/shared/ui';
-import {
-  AdminAchievementsModal,
-  AdminTitlesModal
-} from '@/features/admin';
+const AdminAchievementsModal = lazy(() => import('@/features/admin/components/AdminAchievementsModal'));
+const AdminTitlesModal = lazy(() => import('@/features/admin/components/AdminTitlesModal'));
 import { resetWelcome } from '../../../features/auth/page/LoginPage';
 import {
   useProfileData,
@@ -500,7 +499,7 @@ function SettingsSection({ section, preferences, saving, handleToggle, handleSel
             </Row>
           </Card>
           <Card title="Pronósticos">
-            <Row label="Mostrar pronósticos" desc={plusActive ? "Porcentajes de victoria en los partidos. Son una guía estadística, no una certeza" : <>Activa <Link to="/plus" style={{ color: "inherit", textDecoration: "underline" }}>GlobalScore Plus</Link> para ver los pronósticos de los partidos.</>}>
+            <Row label="Mostrar pronósticos" desc={plusActive ? "Porcentajes de victoria en los partidos. Son una guía estadística, no una certeza" : <>Activa <Link to={paths.plus} style={{ color: "inherit", textDecoration: "underline" }}>GlobalScore Plus</Link> para ver los pronósticos de los partidos.</>}>
               <Toggle disabled={!plusActive} checked={plusActive && preferences.show_probabilities} onChange={() => handleToggle('show_probabilities')} />
             </Row>
           </Card>
@@ -732,7 +731,7 @@ export default function ProfileSettingsPage({ currentUser, onBack }) {
       <div className="pnew-mobile-wrapper">
         <MobileProfileMain
           /* user */
-          currentUser={{ ...currentUser, ...userData }}
+          currentUser={{ ...currentUser, ...userData, is_admin: currentUser?.is_admin === true }}
           /* data */
           userData={userData}
           setUserData={setUserData}
@@ -827,15 +826,17 @@ export default function ProfileSettingsPage({ currentUser, onBack }) {
 
       <ToastContainer toasts={toast.toasts} removeToast={toast.removeToast} />
 
-      {showAdminAchievementsModal && (
+      {currentUser?.is_admin && showAdminAchievementsModal && (
+        <Suspense fallback={null}>
         <AdminAchievementsModal onClose={() => setShowAdminAchievementsModal(false)}
           onSave={d => handleSaveAchievement(d, toast)}
-          onDelete={id => handleDeleteAchievement(id, toast)} />
+          onDelete={id => handleDeleteAchievement(id, toast)} /></Suspense>
       )}
-      {showAdminTitlesModal && (
+      {currentUser?.is_admin && showAdminTitlesModal && (
+        <Suspense fallback={null}>
         <AdminTitlesModal onClose={() => setShowAdminTitlesModal(false)}
           onSave={d => handleSaveTitle(d, toast)}
-          onDelete={id => handleDeleteTitle(id, toast)} />
+          onDelete={id => handleDeleteTitle(id, toast)} /></Suspense>
       )}
     </div>
   );

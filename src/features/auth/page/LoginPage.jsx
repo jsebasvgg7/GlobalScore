@@ -1,5 +1,6 @@
+import { paths } from '@/shared/routing/paths';
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { supabase } from '@/shared/services/supabase/client';
 import "./Auth.css";
@@ -20,6 +21,7 @@ function LoadingDots() {
 /* ── Formulario ── */
 function LoginForm() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [loading, setLoading] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -102,7 +104,8 @@ function LoginForm() {
         }
       }
 
-      navigate("/app");
+      const target = location.state?.returnTo;
+      navigate(typeof target === 'string' && /^\/app(?:[?#]|$)/.test(target) ? target : paths.dashboard, { replace: true });
     } catch {
       setError("Ocurrió un error inesperado");
     } finally {

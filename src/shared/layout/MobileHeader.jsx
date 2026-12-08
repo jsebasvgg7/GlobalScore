@@ -1,3 +1,4 @@
+import { paths, isSectionActive } from '@/shared/routing/paths';
 import { PlusAvatar, PlusName } from '@/shared/ui/PlusProfileStyle';
 import React, { useState, useEffect } from "react";
 import { Bell, Moon, Sun, Trophy, Award, BarChart3, Globe, User2, BookOpen, Shield, History, Notebook, Landmark } from "lucide-react";
@@ -29,21 +30,21 @@ export default function MobileHeader({ currentUser }) {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  const isActive = (path) => location.pathname === path;
+  const isActive = (path) => isSectionActive(location, path);
 
   const firstName = currentUser?.name?.split(" ")[0] || "Jugador";
   const initials = (currentUser?.name || "U").slice(0, 2).toUpperCase();
 
   /* ── Bottom nav items ── */
   const leftItems = currentUser?.is_admin
-    ? [{ path: "/admin", icon: Shield, label: "Admin" }]
-    : [{ path: "/history", icon: Landmark, label: "Historias" }];
+    ? [{ path: paths.admin, icon: Shield, label: "Admin" }]
+    : [{ path: paths.history, icon: Landmark, label: "Historias" }];
 
   const mobileBottomItems = [
     ...leftItems,
-    { path: "/ranking", icon: Award, label: "Ranking" },
-    { path: "/stats", icon: BarChart3, label: "Stats" },
-    { path: "/profile", icon: User2, label: "Perfil" },
+    { path: paths.ranking, icon: Award, label: "Ranking" },
+    { path: paths.stats, icon: BarChart3, label: "Stats" },
+    { path: paths.profile, icon: User2, label: "Perfil" },
   ];
 
   return (
@@ -77,7 +78,7 @@ export default function MobileHeader({ currentUser }) {
           {/* Notifications */}
           <button
             className="mhd-btn mhd-btn--notif"
-            onClick={() => navigate("/notifications")}
+            onClick={() => navigate(paths.notifications)}
             aria-label="Notificaciones"
           >
             <Bell size={17} strokeWidth={2} fill="currentColor" />
@@ -86,7 +87,7 @@ export default function MobileHeader({ currentUser }) {
           {/* Avatar */}
           <PlusAvatar userId={currentUser?.id}><button
             className="mhd-avatar"
-            onClick={() => navigate("/profile")}
+            onClick={() => navigate(paths.profile)}
             aria-label="Perfil"
           >
             {currentUser?.avatar_url
@@ -109,8 +110,8 @@ export default function MobileHeader({ currentUser }) {
             key={path}
             className={`mhd-nav-btn${isActive(path) ? " mhd-nav-btn--active" : ""}`}
             onClick={() => {
-              if (location.pathname === path && path === "/history") {
-                navigate("/history", { state: { reset: Date.now() } });
+              if (isActive(path) && path === paths.history) {
+                navigate(paths.history, { state: { reset: Date.now() } });
               } else {
                 navigate(path);
               }
@@ -128,10 +129,10 @@ export default function MobileHeader({ currentUser }) {
         {/* Center trophy button */}
         <div className="mhd-nav-center">
           <button
-            className={`mhd-trophy-btn${isActive("/app") ? " mhd-trophy-btn--active" : ""}`}
-            onClick={() => navigate("/app")}
+            className={`mhd-trophy-btn${isActive(paths.dashboard) ? " mhd-trophy-btn--active" : ""}`}
+            onClick={() => navigate(paths.dashboard)}
             aria-label="Inicio"
-            aria-current={isActive("/app") ? "page" : undefined}
+            aria-current={isActive(paths.dashboard) ? "page" : undefined}
           >
             <Trophy size={22} strokeWidth={2} />
           </button>

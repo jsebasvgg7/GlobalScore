@@ -1,3 +1,4 @@
+import { paths } from '@/shared/routing/paths';
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
@@ -15,7 +16,7 @@ export default function AlbumBookEntry({ currentUser }) {
         <div className="abe-float-anchor">
             <motion.button
                 className="abe-float-btn"
-                onClick={() => navigate('/albums')}
+                onClick={() => navigate(paths.albums)}
                 onHoverStart={() => setHovered(true)}
                 onHoverEnd={() => setHovered(false)}
                 whileHover={{ y: -6, scale: 1.07, filter: 'drop-shadow(0 16px 32px rgba(0,0,0,0.30))' }}

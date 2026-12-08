@@ -1,6 +1,6 @@
 import { useProbabilitySession } from '@/shared/hooks/useProbabilityPreference';
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { supabase } from '@/shared/services/supabase/client';
 import { ThemeProvider } from './context/ThemeContext';
 import { resetWelcome } from "@/features/auth/page/LoginPage";
@@ -14,7 +14,11 @@ import ResetPasswordPage from "@/features/auth/page/ResetPasswordPage";
 import DashboardPage from "@/features/dashboard/page/DashboardPage";
 import RankingPage from "@/features/ranking/page/RankingPage";
 import HistoryPage from "@/features/history/page/HistoryPage";
-import AdminPage from "@/features/admin/page/AdminPage";
+import RequireAdmin from '@/features/auth/components/RequireAdmin';
+import { useAdminAccess } from '@/features/auth/useAdminAccess';
+import NotFoundPage from '@/shared/pages/NotFoundPage';
+import { paths, sections, legacySections, migrateLegacyLocation, selectedSection } from '@/shared/routing/paths';
+
 import ProfileSettingsPage from "@/features/profile/page/ProfileSettingsPage";
 import NotificationsPage from "@/features/notifications/page/NotificationsPage";
 import StatsPage from "@/features/stats/page/StatsPage";
@@ -30,12 +34,15 @@ import PlusPage from './features/plus/PlusPage';
 import LegalPage from './features/legal/LegalPage';
 import Footer from './shared/layout/Footer';
 
+const AdminPage = lazy(() => import('@/features/admin/page/AdminPage'));
+
 export default function App() {
   return <BrowserRouter><AppContent /></BrowserRouter>;
 }
 
 function AppContent() {
-  const { pathname } = useLocation();
+  const location = useLocation();
+  const { pathname } = location;
   const isLegalRoute = pathname.startsWith('/legal/');
   const [session, setSession] = useState(null);
   const [currentUser, setCurrentUser] = useState(null);
@@ -44,6 +51,10 @@ function AppContent() {
   const [initialLoad, setInitialLoad] = useState(true);
   const [showProfile, setShowProfile] = useState(false);
   useProbabilitySession(currentUser, session?.user?.id);
+  const adminAccess = useAdminAccess(session?.user?.id, location.key);
+  const visibleUser = useMemo(() => currentUser && currentUser.auth_id === session?.user?.id
+    ? { ...currentUser, is_admin: adminAccess.allowed }
+    : null, [currentUser, session?.user?.id, adminAccess.allowed]);
 
   useEffect(() => {
     if (loading && initialLoad && !isLegalRoute) {
@@ -243,7 +254,7 @@ function AppContent() {
     <ThemeProvider>
         {session && currentUser && !isLegalRoute && (
           <Header
-            currentUser={currentUser}
+            currentUser={visibleUser}
             users={users}
             onProfileClick={() => setShowProfile(!showProfile)}
           />
@@ -254,82 +265,79 @@ function AppContent() {
           {/* ── Rutas públicas ── */}
           <Route
             path="/"
-            element={session ? <Navigate to="/app" replace /> : <LoginPage />}
+            element={session ? <Navigate to={authenticatedDestination(location)} replace /> : <LoginPage />}
           />
           <Route
             path="/register"
-            element={session ? <Navigate to="/app" replace /> : <RegisterPage />}
+            element={session ? <Navigate to={authenticatedDestination(location)} replace /> : <RegisterPage />}
           />
           <Route
             path="/forgot-password"
-            element={session ? <Navigate to="/app" replace /> : <ForgotPasswordPage />}
+            element={session ? <Navigate to={authenticatedDestination(location)} replace /> : <ForgotPasswordPage />}
           />
           <Route
             path="/reset-password"
             element={<ResetPasswordPage />}
           />
 
-          {/* ── Rutas protegidas ── */}
-          <Route path="/plus" element={session ? <PlusPage key={session.user.id} /> : <Navigate to="/" replace />} />
-          <Route
-            path="/app"
-            element={session ? <DashboardPage /> : <Navigate to="/" replace />}
-          />
-          <Route
-            path="/notifications"
-            element={session ? <NotificationsPage currentUser={currentUser} /> : <Navigate to="/" replace />}
-          />
-          <Route
-            path="/ranking"
-            element={session ? <RankingPage currentUser={currentUser} users={users} /> : <Navigate to="/" replace />}
-          />
-          <Route
-            path="/admin"
-            element={session ? <AdminPage currentUser={currentUser} users={users} /> : <Navigate to="/" replace />}
-          />
-          <Route
-            path="/history"
-            element={session ? <HistoryPage /> : <Navigate to="/" replace />}
-          />
-          <Route
-            path="/stats"
-            element={session ? <StatsPage currentUser={currentUser} /> : <Navigate to="/" replace />}
-          />
-          <Route
-            path="/world"
-            element={session ? <WorldCupPage currentUser={currentUser} /> : <Navigate to="/" replace />}
-          />
-          <Route
-            path="/notes"
-            element={session ? <NotesPage currentUser={currentUser} /> : <Navigate to="/" replace />}
-          />
-          <Route
-            path="/libreta"
-            element={session ? <LogbookPage currentUser={currentUser} /> : <Navigate to="/" replace />}
-          />
-          <Route
-            path="/libreta/salas"
-            element={session ? <RoomsPage currentUser={currentUser} /> : <Navigate to="/" replace />}
-          />
-          <Route
-            path="/libreta/salas/:roomId"
-            element={session ? <RoomPage currentUser={currentUser} /> : <Navigate to="/" replace />}
-          />
-          <Route
-            path="/albums"
-            element={session ? <AlbumsPage currentUser={currentUser} /> : <Navigate to="/" replace />}
-          />
-
-          <Route
-            path="/profile"
-            element={
-              session
-                ? <ProfileSettingsPage currentUser={currentUser} onBack={() => window.history.back()} />
-                : <Navigate to="/" replace />
-            }
-          />
+          <Route path="/app" element={session
+            ? <WorkspaceSection key={session.user.id} currentUser={visibleUser} users={users} adminAccess={adminAccess} />
+            : <Navigate to="/" replace state={{ returnTo: location.pathname + location.search + location.hash }} />} />
+          {Object.keys(legacySections).map(path => (
+            <Route key={path} path={path} element={<LegacyRedirect />} />
+          ))}
+          <Route path="/libreta/salas/:roomId" element={<LegacyRedirect />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
         {(isLegalRoute || !session) && <Footer />}
     </ThemeProvider>
   );
+}
+
+function authenticatedDestination(location) {
+  const target = location.state?.returnTo;
+  return typeof target === 'string' && /^\/app(?:[?#]|$)/.test(target) ? target : paths.dashboard;
+}
+
+function LegacyRedirect() {
+  const location = useLocation();
+  const { roomId } = useParams();
+  const target = migrateLegacyLocation(location, roomId);
+  return target ? <Navigate to={target} state={location.state} replace /> : <NotFoundPage />;
+}
+
+function WorkspaceSection({ currentUser, users, adminAccess }) {
+  const location = useLocation();
+  const section = selectedSection(location.search);
+  const roomId = new URLSearchParams(location.search).get('room');
+  if (!new URLSearchParams(location.search).has('section')) {
+    const search = new URLSearchParams(location.search);
+    search.set('section', sections.dashboard);
+    return <Navigate to={{ pathname: '/app', search: `?${search}`, hash: location.hash }} state={location.state} replace />;
+  }
+  if (section === sections.admin && adminAccess.allowed && !currentUser) return <PageLoader />;
+  if (section === sections.admin) return (
+    <RequireAdmin access={adminAccess}>
+      <Suspense fallback={<PageLoader />}><AdminPage key={currentUser?.auth_id} currentUser={currentUser} users={users} /></Suspense>
+    </RequireAdmin>
+  );
+  if (!Object.values(sections).includes(section)) return <NotFoundPage />;
+  if (!currentUser) return <PageLoader />;
+  switch (section) {
+    case sections.dashboard: return <DashboardPage />;
+    case sections.ranking: return <RankingPage currentUser={currentUser} users={users} />;
+    case sections.history: return <HistoryPage />;
+    case sections.stats: return <StatsPage currentUser={currentUser} />;
+    case sections.world: return <WorldCupPage currentUser={currentUser} />;
+    case sections.notes: return <NotesPage currentUser={currentUser} />;
+    case sections.logbook: return <LogbookPage currentUser={currentUser} />;
+    case sections.rooms: return roomId
+      ? <RoomPage key={roomId} roomId={roomId} currentUser={currentUser} />
+      : <RoomsPage currentUser={currentUser} />;
+    case sections.albums: return <AlbumsPage currentUser={currentUser} />;
+    case sections.profile: return <ProfileSettingsPage currentUser={currentUser} onBack={() => window.history.back()} />;
+    case sections.notifications: return <NotificationsPage currentUser={currentUser} />;
+    case sections.plus: return <PlusPage key={currentUser.auth_id} />;
+    default: return <NotFoundPage />;
+  }
 }

@@ -1,3 +1,4 @@
+import { paths } from '@/shared/routing/paths';
 import { localMatchTime, kickoffInstant } from '@/shared/utils/localMatchTime';
 import React, { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
@@ -117,7 +118,7 @@ export default function RightPanel({ currentUser, users = [], matches = [] }) {
               <div
                 key={u.id}
                 className={`rp-rank-item${isMe ? " rp-rank-item--me" : ""}`}
-                onClick={() => navigate("/ranking")}
+                onClick={() => navigate(paths.ranking)}
               >
                 <span className={`rp-rank-pos${i < 2 ? " rp-rank-pos--top" : ""}`}>
                   {i + 1}

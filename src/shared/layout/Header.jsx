@@ -1,3 +1,4 @@
+import { paths, isSectionActive } from '@/shared/routing/paths';
 import { PlusAvatar, PlusName } from '@/shared/ui/PlusProfileStyle';
 import React, { useState, useEffect } from "react";
 import { Trophy, LogOut, User2, Award, Shield, Bell, Home, BarChart3, Moon, Sun, Globe, NotebookPen, History, BookOpen, BadgeCheck } from "lucide-react";
@@ -33,20 +34,19 @@ export default function Header({ currentUser, users = [], onProfileClick }) {
     navigate("/");
   };
 
-  const currentPath = location.pathname.replace(/\/$/, '');
-  const isActive = (path) => currentPath === path;
+  const isActive = (path) => isSectionActive(location, path);
 
   const sidebarItems = [
-    { path: "/app", icon: Home, label: "Inicio" },
-    { path: "/ranking", icon: Award, label: "Ranking" },
-    { path: "/stats", icon: BarChart3, label: "Stats" },
-   // { path: "/world", icon: Globe, label: "Mundo" },
-    { path: "/history", icon: History, label: "Histórico" },
-    { path: "/profile", icon: User2, label: "Perfil" },
-    { path: "/plus", icon: BadgeCheck, label: "Plus" },
-    { path: "/notes", icon: NotebookPen, label: "Notas" },
-    { path: "/libreta", icon: BookOpen, label: "Libreta" },
-    ...(currentUser?.is_admin ? [{ path: "/admin", icon: Shield, label: "Admin" }] : []),
+    { path: paths.dashboard, icon: Home, label: "Inicio" },
+    { path: paths.ranking, icon: Award, label: "Ranking" },
+    { path: paths.stats, icon: BarChart3, label: "Stats" },
+   // { path: paths.world, icon: Globe, label: "Mundo" },
+    { path: paths.history, icon: History, label: "Histórico" },
+    { path: paths.profile, icon: User2, label: "Perfil" },
+    { path: paths.plus, icon: BadgeCheck, label: "Plus" },
+    { path: paths.notes, icon: NotebookPen, label: "Notas" },
+    { path: paths.logbook, icon: BookOpen, label: "Libreta" },
+    ...(currentUser?.is_admin ? [{ path: paths.admin, icon: Shield, label: "Admin" }] : []),
   ];
 
   const firstName = currentUser?.name?.split(" ")[0] || "Jugador";
@@ -55,11 +55,11 @@ export default function Header({ currentUser, users = [], onProfileClick }) {
 
   return (
     <>
-      {currentPath !== "/plus" && <MobileHeader currentUser={currentUser} />}
+      {!isActive(paths.plus) && <MobileHeader currentUser={currentUser} />}
 
       <aside className="gs-sidebar">
         <div className="gs-logo-wrap">
-          <button className="gs-logo-btn" onClick={() => navigate("/app")} aria-label="Inicio">
+          <button className="gs-logo-btn" onClick={() => navigate(paths.dashboard)} aria-label="Inicio">
             <Trophy size={18} />
           </button>
         </div>
@@ -130,7 +130,7 @@ export default function Header({ currentUser, users = [], onProfileClick }) {
           <span className="gs-clock">{clock}</span>
           <button
             className="gs-topbar-icon-btn"
-            onClick={() => navigate("/notifications")}
+            onClick={() => navigate(paths.notifications)}
             aria-label="Notificaciones"
           >
             <Bell size={15} />
@@ -138,7 +138,7 @@ export default function Header({ currentUser, users = [], onProfileClick }) {
           </button>
           <div
             className="gs-user-chip"
-            onClick={() => navigate("/profile")}
+            onClick={() => navigate(paths.profile)}
             role="button"
             tabIndex={0}
           >

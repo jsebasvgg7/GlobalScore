@@ -1,3 +1,4 @@
+import { paths } from '@/shared/routing/paths';
 import { PlusAvatar, PlusName, PlusProfileCustomizer } from '@/shared/ui/PlusProfileStyle';
 import { useProbabilityAccess } from '@/shared/hooks/useProbabilityPreference';
 import { Link } from 'react-router-dom';
@@ -731,7 +732,7 @@ function SettingsSection({
             </Row>
           </Card>
           <Card title="Pronósticos">
-            <Row label="Mostrar pronósticos" desc={plusActive ? "Porcentajes de victoria en los partidos. Son una guía estadística, no una certeza" : <>Activa <Link to="/plus" style={{ color: "inherit", textDecoration: "underline" }}>GlobalScore Plus</Link> para ver los pronósticos de los partidos.</>}>
+            <Row label="Mostrar pronósticos" desc={plusActive ? "Porcentajes de victoria en los partidos. Son una guía estadística, no una certeza" : <>Activa <Link to={paths.plus} style={{ color: "inherit", textDecoration: "underline" }}>GlobalScore Plus</Link> para ver los pronósticos de los partidos.</>}>
               <Toggle disabled={!plusActive} checked={plusActive && preferences.show_probabilities} onChange={() => handleToggle("show_probabilities")} />
             </Row>
           </Card>
@@ -846,8 +847,7 @@ export default function MobileProfileMain({
   const [mobileView, setMobileView] = useState("main");
   const [showMobileNotes, setShowMobileNotes] = useState(false);
 
-  const isAdmin =
-    currentUser?.role === "admin" || currentUser?.email === "tian@admin.com";
+  const isAdmin = currentUser?.is_admin === true;
 
   /* ── Navigate to sub-view ── */
   const handleNavigate = (section) => {
@@ -955,7 +955,7 @@ export default function MobileProfileMain({
         { id: "edit", icon: Edit2, label: "Editar perfil", desc: "personalización de tu info." },
         { id: "settings-account", icon: User, label: "Cuenta", desc: "configuración y gestión" },
         ...(isAdmin
-          ? [{ id: "admin", icon: Lock, label: "Admin", desc: "panel de administración", action: () => navigate("/admin") }]
+          ? [{ id: "admin", icon: Lock, label: "Admin", desc: "panel de administración", action: () => navigate(paths.admin) }]
           : []),
         { id: "logout", icon: LogOut, label: "Cerrar sesión", desc: "salir de tu cuenta de GL", action: onLogout },
       ],
@@ -1036,7 +1036,7 @@ export default function MobileProfileMain({
           icon={Bell}
           label="Notificaciones"
           desc="centro de avisos e info."
-          onClick={() => navigate("/notifications")}
+          onClick={() => navigate(paths.notifications)}
         />
       </div>
 

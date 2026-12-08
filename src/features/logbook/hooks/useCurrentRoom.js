@@ -1,8 +1,8 @@
+import { paths, roomPath } from '@/shared/routing/paths';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as service from '../services';
 import { isRoomOngoing, pickCurrentRoom } from '../utils/room.utils';
 
-const ROOMS_PATH = '/libreta/salas';
 
 export function useCurrentRoom() {
   const [rooms, setRooms] = useState([]);
@@ -36,7 +36,7 @@ export function useCurrentRoom() {
 
   return {
     room,
-    path: room ? `${ROOMS_PATH}/${room.id}` : ROOMS_PATH,
+    path: room ? roomPath(room.id) : paths.rooms,
     loading: !loaded,
     pinnedId,
     reload,

@@ -1,3 +1,4 @@
+import { paths } from '@/shared/routing/paths';
 // ============================================
 // OFFLINE SYNC SERVICE 
 // ============================================
@@ -405,7 +406,7 @@ class OfflineSyncService {
         badge: '/icons/icon-72x72.png',
         tag: 'sync-notification',
         data: {
-          url: '/app',
+          url: paths.dashboard,
           type: 'sync'
         }
       });

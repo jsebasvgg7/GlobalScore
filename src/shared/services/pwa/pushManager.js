@@ -1,3 +1,4 @@
+import { paths } from '@/shared/routing/paths';
 import { supabase } from '@/shared/services/supabase/client';
 
 class PushNotificationsManager {
@@ -291,7 +292,7 @@ class PushNotificationsManager {
         vibrate: [200, 100, 200],
         tag: 'test-notification',
         data: {
-          url: '/app',
+          url: paths.dashboard,
           timestamp: Date.now()
         },
         actions: [

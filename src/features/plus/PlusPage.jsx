@@ -1,3 +1,4 @@
+import { paths } from '@/shared/routing/paths';
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, BadgeCheck, Check, Palette, Clock, ChartNoAxesCombined, RefreshCw } from 'lucide-react';
@@ -67,7 +68,7 @@ export default function PlusPage() {
     <main className="plus-page" aria-labelledby="plus-title">
       <div className="plus-page-inner">
         <header className="plus-page-toolbar">
-          <Link to="/app" className="plus-page-back"><ArrowLeft size={17} aria-hidden="true" /><span>VOLVER</span></Link>
+          <Link to={paths.dashboard} className="plus-page-back"><ArrowLeft size={17} aria-hidden="true" /><span>VOLVER</span></Link>
           <span className="plus-page-eyebrow">TU CUENTA / PLUS</span>
         </header>
         <div className="plus-page-layout">

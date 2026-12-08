@@ -1,3 +1,4 @@
+import { paths } from '@/shared/routing/paths';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLogbook } from '../hooks/useLogbook';
@@ -57,7 +58,7 @@ export default function LogbookPage({ currentUser }) {
 
   const handleRooms = () => navigate(currentRoomPath);
 
-  const handleNewRoom = () => navigate('/libreta/salas');
+  const handleNewRoom = () => navigate(paths.rooms);
 
   const handleDelete = async () => {
     if (!confirming) {

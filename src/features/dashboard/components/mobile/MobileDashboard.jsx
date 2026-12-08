@@ -1,3 +1,4 @@
+import { paths } from '@/shared/routing/paths';
 import { localMatchTime, kickoffInstant } from '@/shared/utils/localMatchTime';
 import { useMatchDeadline } from '@/shared/hooks/useMatchDeadline';
 import React, { useState, useMemo } from "react";
@@ -518,7 +519,7 @@ function BottomSection({ users, currentUser, allAchievements }) {
       {activeTab === "libreta" && (
         <LogbookPanel
           currentUser={currentUser}
-          onNavigate={() => navigate('/libreta')}
+          onNavigate={() => navigate(paths.logbook)}
           onOpenRoom={(path) => navigate(path)}
         />
       )}
@@ -529,7 +530,7 @@ function BottomSection({ users, currentUser, allAchievements }) {
         <PodiumPanel users={users} currentUser={currentUser} />
       )}
       {activeTab === "albums" && (
-        <AlbumsPanel currentUser={currentUser} onNavigate={() => navigate('/albums')} />
+        <AlbumsPanel currentUser={currentUser} onNavigate={() => navigate(paths.albums)} />
       )}
       
     </div>

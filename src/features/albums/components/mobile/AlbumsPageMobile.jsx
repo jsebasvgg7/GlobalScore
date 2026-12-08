@@ -1,3 +1,4 @@
+import { paths } from '@/shared/routing/paths';
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -487,7 +488,7 @@ export default function AlbumsPageMobile() {
 
             {/* ── Header ─────────────────────────────────── */}
             <header className="alb-mob-header">
-                <button className="alb-mob-back" onClick={() => navigate('/app')} aria-label="Volver">
+                <button className="alb-mob-back" onClick={() => navigate(paths.dashboard)} aria-label="Volver">
                     <ChevronLeft size={18} strokeWidth={2} />
                 </button>
                 <div className="alb-mob-header-center">

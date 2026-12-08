@@ -1,3 +1,4 @@
+import { paths, roomPath } from '@/shared/routing/paths';
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
@@ -24,12 +25,12 @@ export default function RoomsPage({ currentUser }) {
 
   const handleCreate = async (teamId, fromZero) => {
     const result = await create(teamId, fromZero);
-    if (result) navigate(`/libreta/salas/${result.roomId}`);
+    if (result) navigate(roomPath(result.roomId));
   };
 
   const handleJoin = async (code, teamId) => {
     const result = await join(code, teamId);
-    if (result) navigate(`/libreta/salas/${result.roomId}`);
+    if (result) navigate(roomPath(result.roomId));
   };
 
   const handlePin = (id, pinned) => pin(pinned, id);
@@ -38,7 +39,7 @@ export default function RoomsPage({ currentUser }) {
     <div className="lgr-page">
       <div className="lgr-page__inner">
         <header className="lgr-page__bar">
-          <button type="button" className="lgr-btn lgr-btn--ghost" onClick={() => navigate('/libreta')}>
+          <button type="button" className="lgr-btn lgr-btn--ghost" onClick={() => navigate(paths.logbook)}>
             <ArrowLeft size={16} />
             Libreta
           </button>

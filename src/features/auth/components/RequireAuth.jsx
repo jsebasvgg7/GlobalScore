@@ -16,7 +16,7 @@ export default function RequireAuth({ children }) {
   }, []);
 
   if (session === undefined) return <div>Cargando...</div>;
-  if (!session) return <Navigate to="/login" />;
+  if (!session) return <Navigate to="/" />;
 
   return children;
 }

@@ -1,3 +1,4 @@
+import { paths } from '@/shared/routing/paths';
 import React, { useEffect, useId, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '@/shared/services/supabase/client';
@@ -103,7 +104,7 @@ export function PlusProfileCustomizer({userId,name,avatar}) {
    <PlusAvatar style={preview}><span className="plus-custom-photo">{avatar?<img src={avatar} alt=""/>:(name||'U').slice(0,2).toUpperCase()}</span></PlusAvatar>
    <strong><PlusName style={preview}>{name||'Tu nombre'}</PlusName></strong>
   </div>
-  {!loaded?<p>Verificando acceso Plus…</p>:!active?<p>Personaliza tu perfil con <Link to="/plus">GlobalScore Plus</Link>.</p>:null}
+  {!loaded?<p>Verificando acceso Plus…</p>:!active?<p>Personaliza tu perfil con <Link to={paths.plus}>GlobalScore Plus</Link>.</p>:null}
   {[['halo','Aureola del perfil'],['name','Brillo del nombre']].map(([key,label])=><fieldset key={key} disabled={disabled}>
    <legend>{label}</legend>
    <label className="plus-custom-switch"><input type="checkbox" checked={draft[`${key}_enabled`]} onChange={e=>setDraft({...draft,[`${key}_enabled`]:e.target.checked})}/>Activar {key==='halo'?'aureola':'brillo'}</label>

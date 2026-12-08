@@ -1,5 +1,6 @@
+import { paths } from '@/shared/routing/paths';
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, RefreshCw } from 'lucide-react';
 import { useRoom } from '../hooks/useRoom';
 import { useCurrentRoom } from '../hooks/useCurrentRoom';
@@ -13,8 +14,7 @@ import '../styles/RoomDesktop.css';
 
 const CONFIRM_WINDOW_MS = 3000;
 
-export default function RoomPage({ currentUser }) {
-  const { roomId } = useParams();
+export default function RoomPage({ currentUser, roomId }) {
   const navigate = useNavigate();
   const {
     room,
@@ -43,7 +43,7 @@ export default function RoomPage({ currentUser }) {
     };
   }, [roomId, open, close]);
 
-  const goBack = () => navigate('/libreta/salas');
+  const goBack = () => navigate(paths.rooms);
 
   const confirmThen = async (action, run) => {
     if (confirming !== action) {

@@ -1,3 +1,4 @@
+import { paths } from '@/shared/routing/paths';
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Info, Percent } from 'lucide-react';
@@ -13,7 +14,7 @@ export default function ProbabilityBar({ currentUser }) {
         <Info size={12} className="pb-icon" aria-hidden="true" />
         <span>
           {!loaded ? 'Verificando acceso Plus…' : error ? 'No se pudo verificar el acceso Plus. Se reintentará al volver a la ventana.' : !active
-            ? <>Activa <Link className="pb-plus-link" to="/plus">GlobalScore Plus</Link> para ver los pronósticos de los partidos.</>
+            ? <>Activa <Link className="pb-plus-link" to={paths.plus}>GlobalScore Plus</Link> para ver los pronósticos de los partidos.</>
             : show
             ? 'Los porcentajes son estadísticos: una guía, no una certeza. En el fútbol todo puede pasar.'
             : 'Pronósticos ocultos'}

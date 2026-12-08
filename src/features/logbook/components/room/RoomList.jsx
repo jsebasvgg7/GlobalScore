@@ -1,3 +1,4 @@
+import { roomPath } from '@/shared/routing/paths';
 import { Link } from 'react-router-dom';
 import { isRoomOngoing } from '../../utils/room.utils';
 import RoomPinButton from './RoomPinButton';
@@ -26,7 +27,7 @@ function Item({ room, userId, pinnedId, busy, onPin }) {
   const score = scoreOf(room);
   return (
     <li className="lgr-row">
-      <Link className="lgr-item" to={`/libreta/salas/${room.id}`}>
+      <Link className="lgr-item" to={roomPath(room.id)}>
         <span className="lgr-item__main">
           <b>{room.myTeamName ?? 'Equipo eliminado'}</b>
           <span>vs {room.rivalName ?? 'Sin rival'}</span>
