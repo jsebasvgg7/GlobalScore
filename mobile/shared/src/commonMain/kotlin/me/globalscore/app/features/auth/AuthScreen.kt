@@ -65,8 +65,8 @@ import me.globalscore.app.core.supabase.SUPABASE_PUBLIC_KEY
 import me.globalscore.app.features.home.HomeScreen
 import me.globalscore.app.features.home.TrophyLoading
 import kotlin.time.TimeSource
-import me.globalscore.app.features.profile.LegalDocument
-import me.globalscore.app.features.profile.termsSections
+import me.globalscore.app.features.profile.LegalLinks
+import me.globalscore.app.features.profile.LegalVersion
 import me.globalscore.app.core.supabase.SUPABASE_URL
 
 private val supabase by lazy {
@@ -81,7 +81,6 @@ private val supabase by lazy {
     }
 }
 
-private const val TermsVersion = "2026-11-16"
 
 private enum class AuthPage { Welcome, Login, Register, Recovery }
 
@@ -152,7 +151,7 @@ internal fun AuthScreen(
     if (status is SessionStatus.Authenticated && database != null && client != null) {
         val user = status.session.user
         if (user != null &&
-            (user.userMetadata?.get("terms_version") as? JsonPrimitive)?.contentOrNull != TermsVersion
+            (user.userMetadata?.get("terms_version") as? JsonPrimitive)?.contentOrNull != LegalVersion
         ) {
             var accepted by remember(user.id) { mutableStateOf(false) }
             AlertDialog(
@@ -160,7 +159,8 @@ internal fun AuthScreen(
                 title = { Text("Términos y condiciones") },
                 text = {
                     Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
-                        LegalDocument(termsSections)
+                        Text("Consulta los documentos en la web de GlobalScore antes de aceptar.")
+                        LegalLinks()
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(accepted, { accepted = it }, enabled = !busy)
                             Text("Acepto los términos y condiciones")
@@ -171,7 +171,7 @@ internal fun AuthScreen(
                 confirmButton = {
                     TextButton(enabled = accepted && !busy, onClick = {
                         submit({ "No se pudo guardar la aceptación. Inténtalo de nuevo." }) {
-                            client.updateUser { data { put("terms_version", TermsVersion) } }
+                            client.updateUser { data { put("terms_version", LegalVersion) } }
                         }
                     }) { Text("Confirmar") }
                 },

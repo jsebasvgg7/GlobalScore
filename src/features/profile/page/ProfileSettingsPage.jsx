@@ -487,6 +487,9 @@ function SettingsSection({ section, preferences, saving, handleToggle, handleSel
               <Toggle checked={theme === 'dark'} onChange={toggleTheme} />
             </Row>
           </Card>
+          <Card title="Fecha y hora">
+            <Row label="Zona horaria automática" desc={`Se utiliza la zona de tu dispositivo: ${Intl.DateTimeFormat().resolvedOptions().timeZone}`} />
+          </Card>
           <Card title="Texto">
             <Row label="Tamaño de fuente" desc="Ajusta el tamaño del texto">
               <select className="pnew-select" value={preferences.font_size} onChange={e => handleSelect('font_size', e.target.value)}>
@@ -552,8 +555,9 @@ function SettingsSection({ section, preferences, saving, handleToggle, handleSel
           <div className="pnew-section-hdr"><span>INFORMACIÓN</span></div>
           <Card title="App"><Row label="Versión" desc="GlobalScore v21.0.0" /></Card>
           <Card title="Legal">
-            <Row label="Política de privacidad" desc="Cómo manejamos tus datos" />
-            <Row label="Términos y condiciones" desc="Reglas de uso de la plataforma" />
+            <Row label="Política de privacidad" desc="Cómo manejamos tus datos"><Link to="/legal/privacidad">Consultar</Link></Row>
+            <Row label="Términos y condiciones" desc="Reglas de uso de la plataforma"><Link to="/legal/terminos">Consultar</Link></Row>
+            <Row label="Pagos y reembolsos" desc="Condiciones de GlobalScore Plus"><Link to="/legal/pagos">Consultar</Link></Row>
           </Card>
         </div>
       );

@@ -1,3 +1,4 @@
+import { localMatchTime, kickoffInstant } from '@/shared/utils/localMatchTime';
 import React, { useState, useMemo, useEffect } from "react";
 import { ArrowLeft, Filter, ArrowUpDown, X, SlidersHorizontal } from "lucide-react";
 import { MatchCardMobile, LeagueCardMobile, AwardCardMobile } from '../../features/dashboard';
@@ -57,8 +58,8 @@ function MatchesPage({ matches, currentUser, onPredict, onBack }) {
       );
     }
     list.sort((a, b) => {
-      const da = new Date(`${a.date}T${a.time || "00:00"}`);
-      const db = new Date(`${b.date}T${b.time || "00:00"}`);
+      const da = kickoffInstant(a);
+      const db = kickoffInstant(b);
       return sort === "date-asc" ? da - db : db - da;
     });
     return list;
@@ -69,7 +70,7 @@ function MatchesPage({ matches, currentUser, onPredict, onBack }) {
     const tomorrow = new Date(today); tomorrow.setDate(today.getDate() + 1);
     const g = {};
     filtered.forEach(m => {
-      const d = new Date(`${m.date}T00:00:00`);
+      const d = new Date(`${localMatchTime(m).date}T00:00:00`);
       const label =
         d.getTime() === today.getTime() ? "HOY" :
           d.getTime() === tomorrow.getTime() ? "MAÑANA" :

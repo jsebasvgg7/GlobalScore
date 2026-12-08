@@ -108,3 +108,10 @@
   .plus-page-card h2 { font-size: 12px; gap: 5px; }
   .plus-page-card h2 span { font-size: 8px; padding-inline: 3px; }
 }
+
+.plus-page-plan > .legal-links { margin-top: 12px; gap: 2px 12px; font-size: 10px; }
+.plus-page-plan > .legal-links a { padding: 3px 0; }
+.plus-page-plan > .plus-page-note { margin-top: 5px; text-align: center; }
+.plus-page-inner { display: flex; flex-direction: column; min-height: 100%; }
+.plus-page-inner > .app-footer { margin-top: auto; padding: 24px 0 0; }
+.plus-page-inner > .app-footer .footer-text { font-size: 10px; color: var(--plus-muted); }

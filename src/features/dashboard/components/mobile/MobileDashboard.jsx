@@ -1,3 +1,4 @@
+import { localMatchTime, kickoffInstant } from '@/shared/utils/localMatchTime';
 import { useMatchDeadline } from '@/shared/hooks/useMatchDeadline';
 import React, { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
@@ -89,9 +90,10 @@ function SkeletonCard({ wide }) {
 // Card de partido — hero (grande, morada) para la 1ra, small para el resto
 function FullWidthMatchCard({ match, userPred, variant = "hero" }) {
   const now = new Date();
+  const localStart = localMatchTime(match);
   const isLive = match.status === "live";
   const hasPred = userPred !== undefined;
-  const timeLabel = isLive ? `${match.minute || "??"}′` : (match.time || "—");
+  const timeLabel = isLive ? `${match.minute || "??"}′` : localStart.time;
 
   if (variant === "small") {
     return (
@@ -135,7 +137,7 @@ function FullWidthMatchCard({ match, userPred, variant = "hero" }) {
           </div>
         </div>
         <div className="mob2-hero-footer">
-          <span className="mob2-hero-date">{match.date || "—"}</span>
+          <span className="mob2-hero-date">{localStart.date}</span>
           <span className="mob2-hero-time">{timeLabel}</span>
         </div>
       </div>
@@ -234,13 +236,14 @@ function NextMatchBanner({ match, currentUser, onOpen }) {
   if (!match) return <NoMatchBanner />;
   const isLive = match.status === "live";
   const leagueLabel = (match.league || "LIGA").toUpperCase();
+  const localStart = localMatchTime(match);
 
   return (
     <div className="mob2-nm">
       <button className="mob2-nm-card" onClick={() => onOpen("matches")} disabled={isExp}>
         <div className="mob2-nm-footer">
           <span className="mob2-nm-chip">PRÓXIMO PARTIDO</span>
-          <span className="mob2-nm-meta"><CalSVG /> {match.date}</span>
+          <span className="mob2-nm-meta"><CalSVG /> {localStart.date}</span>
         </div>
         <div className="mob2-nm-teams">
           <div className="mob2-nm-team">
@@ -253,7 +256,7 @@ function NextMatchBanner({ match, currentUser, onOpen }) {
           </div>
           <div className="mob2-nm-center">
             <span className="mob2-nm-vs">VS</span>
-            <span className="mob2-nm-time">{isLive ? `${match.minute || "??"}′` : (match.time || "—")}</span>
+            <span className="mob2-nm-time">{isLive ? `${match.minute || "??"}′` : localStart.time}</span>
             <span className="mob2-nm-league-badge">{leagueLabel.substring(0, 8)}</span>
           </div>
           <div className="mob2-nm-team">
@@ -561,8 +564,7 @@ export default function MobileDashboard({
     return matches
       .filter(m => m.status === "pending")
       .sort((a, b) =>
-        new Date(`${a.date}T${a.time || "00:00"}`) -
-        new Date(`${b.date}T${b.time || "00:00"}`)
+        kickoffInstant(a) - kickoffInstant(b)
       )[0] || null;
   }, [matches]);
 

@@ -102,7 +102,7 @@ internal fun MatchesScreen(
     val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
     val tomorrow = today.plus(DatePeriod(days = 1))
     val featured = ordered.firstOrNull { it.id == selectedMatch }
-    val groups = ordered.filterNot { it.id == featured?.id }.groupBy(Match::date)
+    val groups = ordered.filterNot { it.id == featured?.id }.groupBy { it.localTime().date }
 
     val primary = MaterialTheme.colorScheme.primary
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -339,12 +339,13 @@ private fun MatchCard(
                 match.homeProbability, draft.away, canEdit, Modifier.padding(bottom = 4.dp),
                 draft.advancing == "away", advancingAction("away")) { update(draft.copy(away = it)) }
             HorizontalDivider(color = colors.primary.copy(alpha = 0.22f))
-            val deadline = match.deadlineInstant()?.toLocalDateTime(TimeZone.of("UTC-05:00"))
-            val closingTime = deadline?.time?.toString()?.take(5) ?: "—"
+            val deadline = localInstant(match.deadlineInstant())
+            val start = match.localTime()
+            val closingTime = deadline.time
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.semantics(mergeDescendants = true) {
-                    contentDescription = "Cierre de pronósticos: ${deadline?.date ?: ""} $closingTime"
+                    contentDescription = "Cierre de pronósticos: ${deadline.label}"
                 }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Canvas(Modifier.size(11.dp)) {
                         val stroke = 1.dp.toPx()
@@ -355,10 +356,10 @@ private fun MatchCard(
                     Text(closingTime, fontSize = 11.sp, lineHeight = 14.sp)
                 }
                 Text("|", color = colors.primary, fontSize = 11.sp)
-                Text(match.time, Modifier.semantics { contentDescription = "Inicio del partido: ${match.time}" },
+                Text(start.time, Modifier.semantics { contentDescription = "Inicio del partido: ${start.label}" },
                     fontSize = 11.sp, lineHeight = 14.sp)
                 Text("|", color = colors.primary, fontSize = 11.sp)
-                Text(match.date, Modifier.semantics { contentDescription = "Fecha del partido: ${match.date}" },
+                Text(start.date, Modifier.semantics { contentDescription = "Fecha del partido: ${start.label}" },
                     fontSize = 11.sp, lineHeight = 14.sp)
             }
             if (failed && !closed) {

@@ -1,3 +1,4 @@
+import { localMatchTime, kickoffInstant } from '@/shared/utils/localMatchTime';
 import React, { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { Zap, Target, Flame, Clock, Calendar } from "lucide-react";
@@ -29,11 +30,13 @@ export default function RightPanel({ currentUser, users = [], matches = [] }) {
     return matches
       .filter((m) => m.status === "pending")
       .sort((a, b) => {
-        const da = new Date(`${a.date}T${a.time || "00:00"}`);
-        const db = new Date(`${b.date}T${b.time || "00:00"}`);
+        const da = kickoffInstant(a);
+        const db = kickoffInstant(b);
         return da - db;
       })[0] || null;
   }, [matches]);
+
+  const localNext = localMatchTime(nextMatch);
 
   if (!currentUser) return null;
 
@@ -189,12 +192,12 @@ export default function RightPanel({ currentUser, users = [], matches = [] }) {
           <div className="rp-next-meta">
             <span className="rp-next-time">
               <Clock size={10} />
-              {nextMatch.time || "—"}
+              {localNext.time}
             </span>
             <span className="rp-next-league">{nextMatch.league}</span>
             <span className="rp-next-date">
               <Calendar size={10} />
-              {nextMatch.date}
+              {localNext.date}
             </span>
           </div>
         </div>

@@ -1,3 +1,4 @@
+import { localMatchTime, localInstant } from '@/shared/utils/localMatchTime';
 import { useMatchDeadline } from '@/shared/hooks/useMatchDeadline';
 import React, { useState, useEffect, useRef } from "react";
 import { CheckCircle2, Trophy, Target, Award, Star, Shield, Clock, Equal, TrendingDown, TrendingUp } from "lucide-react";
@@ -116,21 +117,25 @@ function CardHeader({ logoUrl, logoEmoji, name, season, pillMod, pillLabel, live
 // ────────────────────────────────────────────────────────────────
 //  SHARED: Footer meta (hora + fecha)
 // ────────────────────────────────────────────────────────────────
-function CardFooterMeta({ time, date, deadline }) {
-  const closes = deadline?.toLocaleTimeString('es-CO', { timeZone: 'America/Bogota', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) || '—';
+function CardFooterMeta({ match, deadline }) {
+  const start = localMatchTime(match);
+  const close = localInstant(deadline);
+  const closes = close.time;
   return (
+    <>
     <div className="mcg-footer">
-      <span className="mcg-meta" role="group" aria-label={`Cierre de pronósticos: ${deadline?.toLocaleString('es-CO', { timeZone: 'America/Bogota' }) || 'No disponible'}`}>
+      <span className="mcg-meta" role="group" aria-label={`Cierre de pronósticos: ${close.description}`}>
         <svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15 14" />
         </svg>
         {closes}
       </span>
       <div className="mcg-footer-sep" />
-      <span className="mcg-meta" role="group" aria-label={`Inicio del partido: ${time || 'No disponible'}`}>{time?.slice(0, 5) || '—'}</span>
+      <span className="mcg-meta" role="group" aria-label={`Inicio del partido: ${start.description}`}>{start.time}</span>
       <div className="mcg-footer-sep" />
-      <span className="mcg-meta" role="group" aria-label={`Fecha del partido: ${date || 'No disponible'}`}>{date || '—'}</span>
+      <span className="mcg-meta" role="group" aria-label={`Fecha del partido: ${start.description}`}><span>{start.date}</span></span>
     </div>
+    </>
   );
 }
 
@@ -317,7 +322,7 @@ export function MatchCardMobile({ match, userPred, onPredict }) {
           probTrend={probTrend?.away} />
       </div>
 
-      <CardFooterMeta time={match.time} date={match.date} deadline={deadline} />
+      <CardFooterMeta match={match} deadline={deadline} />
     </div>
   );
 }

@@ -1,14 +1,10 @@
-import React from 'react';
+import LegalLinks from '@/features/legal/LegalLinks';
+import '@/features/legal/LegalPage.css';
 import './Footer.css';
-export default function Footer() {
-  const currentYear = new Date().getFullYear();
 
-  return (
-    <footer className="app-footer">
-      <span className="footer-text">
-        <span className="footer-text">
-          © {currentYear} Hermanos Vega · All rights reserved · v25.0</span>
-      </span>
-    </footer>
-  );
+export default function Footer({ showLinks = true }) {
+  return <footer className="app-footer">
+    {showLinks && <LegalLinks />}
+    <span className="footer-text">© {new Date().getFullYear()} Hermanos Vega · GlobalScore</span>
+  </footer>;
 }

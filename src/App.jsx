@@ -1,5 +1,5 @@
 import { useProbabilitySession } from '@/shared/hooks/useProbabilityPreference';
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { supabase } from '@/shared/services/supabase/client';
 import { ThemeProvider } from './context/ThemeContext';
@@ -27,8 +27,16 @@ import RoomPage from "@/features/logbook/page/RoomPage";
 import { PageLoader } from "@/shared/ui";
 import "./styles/layout.css";
 import PlusPage from './features/plus/PlusPage';
+import LegalPage from './features/legal/LegalPage';
+import Footer from './shared/layout/Footer';
 
 export default function App() {
+  return <BrowserRouter><AppContent /></BrowserRouter>;
+}
+
+function AppContent() {
+  const { pathname } = useLocation();
+  const isLegalRoute = pathname.startsWith('/legal/');
   const [session, setSession] = useState(null);
   const [currentUser, setCurrentUser] = useState(null);
   const [users, setUsers] = useState([]);
@@ -38,7 +46,7 @@ export default function App() {
   useProbabilitySession(currentUser, session?.user?.id);
 
   useEffect(() => {
-    if (loading && initialLoad) {
+    if (loading && initialLoad && !isLegalRoute) {
       document.body.classList.add('loading');
     } else {
       document.body.classList.remove('loading');
@@ -47,7 +55,7 @@ export default function App() {
     return () => {
       document.body.classList.remove('loading');
     };
-  }, [loading, initialLoad]);
+  }, [loading, initialLoad, isLegalRoute]);
 
   useEffect(() => {
     let mounted = true;
@@ -215,27 +223,25 @@ export default function App() {
     }
   };
 
-  if (loading && initialLoad) {
+  if (loading && initialLoad && !isLegalRoute) {
     return <PageLoader />;
   }
 
-  if (session && session.user.user_metadata?.terms_version !== termsVersion) {
+  if (session && session.user.user_metadata?.terms_version !== termsVersion && !isLegalRoute) {
     return (
       <ThemeProvider>
-        <BrowserRouter>
           <Routes>
+            <Route path="/legal/:document" element={<LegalPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="*" element={<TermsGate key={session.user.id} />} />
           </Routes>
-        </BrowserRouter>
       </ThemeProvider>
     );
   }
 
   return (
     <ThemeProvider>
-      <BrowserRouter>
-        {session && currentUser && (
+        {session && currentUser && !isLegalRoute && (
           <Header
             currentUser={currentUser}
             users={users}
@@ -244,6 +250,7 @@ export default function App() {
         )}
 
         <Routes>
+          <Route path="/legal/:document" element={<LegalPage />} />
           {/* ── Rutas públicas ── */}
           <Route
             path="/"
@@ -322,7 +329,7 @@ export default function App() {
             }
           />
         </Routes>
-      </BrowserRouter>
+        {(isLegalRoute || !session) && <Footer />}
     </ThemeProvider>
   );
 }

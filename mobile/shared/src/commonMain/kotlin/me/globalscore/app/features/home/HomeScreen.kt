@@ -70,6 +70,7 @@ import kotlin.time.Duration.Companion.seconds
 import me.globalscore.app.LocalPushInvitation
 import me.globalscore.app.features.logbook.LogbookScreen
 import me.globalscore.app.features.matches.Match
+import me.globalscore.app.features.matches.localTime
 import me.globalscore.app.features.matches.MatchDashboard
 import me.globalscore.app.features.matches.MatchRepository
 import me.globalscore.app.features.matches.PredictionAutosave
@@ -799,9 +800,9 @@ private fun HomeContent(
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(featured.date, Modifier.weight(1f),
+                            Text(featured.localTime().date, Modifier.weight(1f),
                                 fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(featured.time, fontWeight = FontWeight.Bold,
+                            Text(featured.localTime().time, fontWeight = FontWeight.Bold,
                                 fontSize = 9.sp, maxLines = 1)
                         }
                     }
@@ -822,7 +823,7 @@ private fun HomeContent(
                             ) {
                                 Text(match.league, fontSize = 12.sp, lineHeight = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text("${teamCode(match.home)} vs ${teamCode(match.away)}", fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
-                                Text(match.time, fontSize = 11.sp, lineHeight = 14.sp)
+                                Text(match.localTime().time, fontSize = 11.sp, lineHeight = 14.sp)
                             }
                         }
                     }
@@ -890,7 +891,7 @@ private fun UpcomingMatchBanner(match: Match, onClick: () -> Unit) {
                     maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    listOf(match.date, match.time).filter(String::isNotBlank).joinToString(" · "),
+                    "${match.localTime().date} · ${match.localTime().time}",
                     fontSize = 12.sp, lineHeight = 16.sp,
                 )
                 BannerDeadline(match)

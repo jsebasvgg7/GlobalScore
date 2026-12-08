@@ -19,7 +19,7 @@
 }
 
 .footer-text {
-  color: #bfc0d1;
+  color: var(--text-secondary);
   font-size: 13px;
   font-weight: 500;
   letter-spacing: 0.3px;
@@ -55,3 +55,5 @@
     font-size: 10px;
   }
 }
+.app-footer .legal-links { gap: 2px 12px; font-size: 11px; margin-bottom: 4px; }
+.app-footer .legal-links a { padding: 3px 0; }

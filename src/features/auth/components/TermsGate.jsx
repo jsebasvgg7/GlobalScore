@@ -3,18 +3,10 @@ import { supabase } from "@/shared/services/supabase/client";
 
 import "./TermsGate.css";
 
-export const termsVersion = "2026-11-16";
-
-const terms = [
-  ["El servicio", "GlobalScore permite registrar pronósticos deportivos, consultar resultados, participar en clasificaciones y organizar plantillas y salas en la Libreta Futbolera."],
-  ["Acceso gratuito", "El acceso a GlobalScore es gratuito. La versión actual no incluye anuncios ni suscripciones de pago."],
-  ["Edad mínima", "Debes tener 18 años o más para crear una cuenta en GlobalScore."],
-  ["Tu cuenta", "Usa tu propia cuenta, protege tus credenciales y respeta a los demás participantes. Evita suplantar a otras personas, automatizar el envío de pronósticos o manipular resultados y clasificaciones."],
-  ["Pronósticos y puntos", "Puedes guardar o editar pronósticos mientras estén abiertos. GlobalScore calcula los puntos a partir de los resultados registrados y las reglas de cada modalidad. Las probabilidades que aparecen en la app son orientativas."],
-  ["Perfil y salas", "Comparte únicamente contenido que tengas derecho a publicar. Al compartir un código de sala, otras personas pueden usarlo para unirse y comparar resultados según la modalidad de la sala."],
-  ["Incumplimientos", "Ante trampas, suplantación, manipulación de clasificaciones o abuso, GlobalScore puede suspender la cuenta o restringir temporalmente su participación en el ranking."],
-  ["Contacto", "Para consultas sobre estas reglas, escribe a globalscore.oficial@gmail.com."],
-];
+export { legalVersion as termsVersion } from '@/features/legal/legalContent';
+import { legalVersion as termsVersion, legalDate } from '@/features/legal/legalContent';
+import LegalLinks from '@/features/legal/LegalLinks';
+import '@/features/legal/LegalPage.css';
 
 export default function TermsGate() {
   const dialog = useRef(null);
@@ -46,15 +38,11 @@ export default function TermsGate() {
       className="terms-gate">
       <header className="terms-gate__header">
         <h1 id="terms-title">Términos y condiciones</h1>
-        <p>Vigentes desde el 16 de noviembre de 2026</p>
+        <p>Versión del {legalDate}</p>
       </header>
       <div className="terms-gate__document" tabIndex={0} role="region" aria-label="Texto de los términos y condiciones">
-        {terms.map(([title, text]) => (
-          <section key={title}>
-            <h2>{title}</h2>
-            <p>{text}</p>
-          </section>
-        ))}
+        <p>Consulta las condiciones de uso, el tratamiento de tus datos y las condiciones de Plus antes de aceptar. Los documentos se abren en una pestaña nueva.</p>
+        <LegalLinks newTab />
       </div>
       <form className="terms-gate__footer" onSubmit={(event) => {
         event.preventDefault();

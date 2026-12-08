@@ -1,3 +1,4 @@
+import { localMatchTime, kickoffInstant } from '@/shared/utils/localMatchTime';
 import { predictionClosed } from '@/shared/utils/predictionDeadline';
 import { useProbabilityAccess } from '@/shared/hooks/useProbabilityPreference';
 import React, { useState, useMemo, useRef, useEffect } from "react";
@@ -169,8 +170,8 @@ export default function DashboardPage() {
       }
     }
     return pending.sort((a, b) => {
-      const da = new Date(`${a.date}T${a.time}`);
-      const db = new Date(`${b.date}T${b.time}`);
+      const da = kickoffInstant(a);
+      const db = kickoffInstant(b);
       switch (sortOption) {
         case "date-desc": return db - da;
         case "league-asc": return (a.league || "").localeCompare(b.league || "");
@@ -185,7 +186,7 @@ export default function DashboardPage() {
     const tomorrow = new Date(today); tomorrow.setDate(today.getDate() + 1);
     const groups = {};
     filteredMatches.forEach((m) => {
-      const d = new Date(m.date + "T00:00:00");
+      const d = new Date(localMatchTime(m).date + "T00:00:00");
       let label =
         d.getTime() === today.getTime() ? "Hoy" :
           d.getTime() === tomorrow.getTime() ? "Mañana" :

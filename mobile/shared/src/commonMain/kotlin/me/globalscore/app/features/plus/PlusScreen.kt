@@ -1,5 +1,7 @@
 package me.globalscore.app.features.plus
 
+import me.globalscore.app.features.profile.LegalLinks
+
 import me.globalscore.app.ui.RefreshNoticeHost
 
 import androidx.compose.foundation.BorderStroke
@@ -280,7 +282,9 @@ internal fun PlusScreen(modifier: Modifier = Modifier, database: SupabaseClient,
                 PlusBenefit("Desbloqueo total de pronósticos de los partidos")
                 Spacer(Modifier.height(18.dp))
                 PlusBenefit("Nombre personalizado y borde exclusivo de perfil")
-                Spacer(Modifier.height(40.dp))
+                Spacer(Modifier.height(16.dp))
+                LegalLinks(contentColor = Color.White)
+                Spacer(Modifier.height(24.dp))
                 Text(if (!EXTERNAL_PLUS_CHECKOUT) "Compras no disponibles en esta versión." else if (environment == "test") "Modo de prueba: no se realizan cobros reales ni se activa Plus." else "Pago seguro con Bold. Plus se activa después de confirmar el pago.",
                     color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp, lineHeight = 16.sp)
                 notice?.let { Text(it, color = Color.White, fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp)) }

@@ -72,7 +72,7 @@ private enum class AccountPage(val label: String) {
     Titles("Títulos"), History("Historial"), Championships("Campeonatos"), Settings("Ajustes"),
     Account("Mi cuenta"), Appearance("Apariencia"), Push("Notificaciones"),
     Privacy("Privacidad"), Data("Mis datos"), Info("Acerca de GlobalScore"),
-    Notes("Mis notas"), Terms("Términos y condiciones"), PrivacyPolicy("Política de privacidad"),
+    Notes("Mis notas"),
 }
 
 @Composable
@@ -99,7 +99,7 @@ internal fun AccountScreen(
     var editOrigin by rememberSaveable(userId) { mutableStateOf(AccountPage.Main.name) }
     val menuScroll = rememberScrollState()
     val profileStyle = rememberPlusProfileStyle(repository.plusStyles, userId, page)
-    val current = AccountPage.valueOf(page)
+    val current = AccountPage.entries.firstOrNull { it.name == page } ?: AccountPage.Info
     val centeredHeader = current != AccountPage.Main
     val open: (AccountPage) -> Unit = { destination ->
         if (destination == AccountPage.Edit) editOrigin = current.name
@@ -111,7 +111,6 @@ internal fun AccountScreen(
             AccountPage.Edit -> open(AccountPage.valueOf(editOrigin))
             AccountPage.Account, AccountPage.Appearance, AccountPage.Push,
             AccountPage.Privacy, AccountPage.Data, AccountPage.Info -> open(AccountPage.Settings)
-            AccountPage.Terms, AccountPage.PrivacyPolicy -> open(AccountPage.Info)
             else -> open(AccountPage.Main)
         }
     }
@@ -268,6 +267,8 @@ internal fun AccountScreen(
                                         "Modo oscuro", "Usa el tema oscuro en este dispositivo", Res.drawable.huge_moon_02,
                                         trailing = { ProfileThemeSwitch(dark, onTheme) },
                                     )
+                                    ProfileMenuSection("Fecha y hora")
+                                    ProfileMenuLink("Zona horaria automática", "Se utiliza la zona de tu dispositivo: ${kotlinx.datetime.TimeZone.currentSystemDefault().id}", Res.drawable.huge_notebook_01)
                                     ProfileMenuSection("Pantalla")
                                     ProfileMenuLink("Tamaño del texto", "Próximamente", Res.drawable.huge_notebook_01)
                                     ProfileMenuLink("Probabilidades", "Próximamente", Res.drawable.huge_chart_bar_line)
@@ -293,12 +294,10 @@ internal fun AccountScreen(
                                 }
                                 AccountPage.Info -> {
                                     ProfileMenuSection("Legal")
-                                    ProfileMenuLink("Términos y condiciones", "Reglas de uso", Res.drawable.huge_notebook_01) { open(AccountPage.Terms) }
-                                    ProfileMenuLink("Política de privacidad", "Cómo se usan tus datos", Res.drawable.profile_shield) { open(AccountPage.PrivacyPolicy) }
+                                    Text("Consulta los documentos en la web de GlobalScore.")
+                                    LegalLinks()
                                 }
                                 AccountPage.Notes -> Unit
-                                AccountPage.Terms -> LegalDocument(termsSections)
-                                AccountPage.PrivacyPolicy -> LegalDocument(privacySections)
                             }
                         }
                     }

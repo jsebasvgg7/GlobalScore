@@ -3,6 +3,9 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, BadgeCheck, Check, Palette, Clock, ChartNoAxesCombined, RefreshCw } from 'lucide-react';
 import { useProbabilityAccess } from '@/shared/hooks/useProbabilityPreference';
 import './PlusPage.css';
+import LegalLinks from '@/features/legal/LegalLinks';
+import Footer from '@/shared/layout/Footer';
+import '@/features/legal/LegalPage.css';
 import { supabase } from '@/shared/services/supabase/client';
 import { startBoldCheckout, boldRequest } from './bold';
 
@@ -109,9 +112,11 @@ export default function PlusPage() {
                 </div>
               </div>
             </div>
+            <LegalLinks newTab />
             <p className="plus-page-note">Los porcentajes son una guía estadística y no garantizan resultados.</p>
           </section>
         </div>
+        <Footer showLinks={false} />
       </div>
     </main>
   );
