@@ -182,12 +182,43 @@ export const competitionSlugOverrides = {
     // al slug de teamSlugMap. Ej: 'MIL': 'acmilan',
   },
   'europa-league': {
-    'MIL': 'acmilan',               // domestica: milan
-    'CEL': 'celtavigo',             // domestica: celta
-    'OLY': 'lyon',                  // domestica: olimpiquelyon
-    'OGM': 'marseille',             // domestica: olimpiquemarsella
-    'REN': 'staderennais',          // domestica: rennais
-    'USG': 'unionsaintgilloise',    // antes: union_saint_gilloise
+    'MIL': 'acmilan',
+    'OMO': 'acomonia',
+    'AND': 'anderlecht',
+    'ARA': 'ararat',
+    'AZA': 'azalkmaar',
+    'B04': 'bayerleverkusen',
+    'BEN': 'benfica',
+    'BES': 'besiktas',
+    'BOU': 'bournemouth',
+    'CLT': 'celtavigo',
+    'CEL': 'celtic',
+    'CRY': 'crystalpalace',
+    'DIN': 'dinamozagreb',
+    'FER': 'ferencvaros',
+    'HBS': 'hapoelbeersheva',
+    'HOF': 'hoffenheim',
+    'JAG': 'jagiellonia',
+    'JUV': 'juventus',
+    'LPO': 'lechpoznan',
+    'LEV': 'levskisofia',
+    'LIL': 'lillestrom',
+    'LYO': 'lyon',
+    'MAR': 'marseille',
+    'NEC': 'necnijmegen',
+    'CLJ': 'nkcelje',
+    'OFI': 'oficrete',
+    'OLY': 'olympiacos',
+    'RSO': 'realsociedad',
+    'SAL': 'salzburg',
+    'TOR': 'scutorreense',
+    'STU': 'sksturmgraz',
+    'SPA': 'spartapraha',
+    'REN': 'staderennais',
+    'SUN': 'sunderland',
+    'USG': 'unionsaintgilloise',
+    'VPL': 'viktoriaplzen',
+    'OGM': 'marseille',
   },
 };
 
