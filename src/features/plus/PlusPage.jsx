@@ -1,9 +1,11 @@
 import { paths } from '@/shared/routing/paths';
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { ArrowLeft, BadgeCheck, Check, Palette, Clock, ChartNoAxesCombined, RefreshCw } from 'lucide-react';
-import { useProbabilityAccess } from '@/shared/hooks/useProbabilityPreference';
+import { useProbabilityAccess, refreshPlusBenefits } from '@/shared/hooks/useProbabilityPreference';
 import './PlusPage.css';
+import { claimPlusWelcome, isFulfilledPurchase } from './activation';
+import PlusActivationModal from './components/PlusActivationModal';
 import LegalLinks from '@/features/legal/LegalLinks';
 import Footer from '@/shared/layout/Footer';
 import '@/features/legal/LegalPage.css';
@@ -11,6 +13,9 @@ import { supabase } from '@/shared/services/supabase/client';
 import { startBoldCheckout, boldRequest } from './bold';
 
 export default function PlusPage() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [welcome, setWelcome] = useState(null);
   const [annual, setAnnual] = useState(false);
   const { active, loaded } = useProbabilityAccess();
   const [plans, setPlans] = useState(null);
@@ -22,6 +27,8 @@ export default function PlusPage() {
   useEffect(() => {
     let alive = true;
     let timer;
+    let resumeNeeded = true;
+    setWelcome(null);
     setPlans(null);
     setPayment(null);
     setMessage('');
@@ -43,19 +50,30 @@ export default function PlusPage() {
             reference = current.reference;
             setPayment(current);
             setMessage('');
-            if (current.status === 'APPROVED' || ['DECLINED', 'VOIDED', 'ERROR'].includes(current.status)) {
-              if (current.fulfilled_at) window.dispatchEvent(new Event('globalscore:plus-updated'));
-            } else if (++attempts < 30) timer = setTimeout(check, 5000);
+            if (isFulfilledPurchase(current)) {
+              const claimed = await claimPlusWelcome({
+                payment: current, owner: user.id, refresh: refreshPlusBenefits,
+                currentOwner: async () => (await supabase.auth.getUser()).data.user?.id,
+                storage: window.localStorage, alive: () => alive,
+              });
+              if (!alive) return;
+              if (claimed) { resumeNeeded = false; setWelcome(user.id); return; }
+            }
+            resumeNeeded = !['DECLINED', 'VOIDED', 'ERROR'].includes(current.status) && !(current.status === 'APPROVED' && current.environment === 'test');
+            if (!['DECLINED', 'VOIDED', 'ERROR'].includes(current.status) && !(current.status === 'APPROVED' && current.environment === 'test') && ++attempts < 30) timer = setTimeout(check, 5000);
           } catch (error) { if (alive) setMessage(error.message); }
         };
         await check();
       } catch (error) { if (alive) setMessage(error.message); }
     };
     load();
-    const onIdentity = () => { alive = false; clearTimeout(timer); setPlans(null); setPayment(null); };
+    const onIdentity = () => { alive = false; clearTimeout(timer); setWelcome(null); setPlans(null); setPayment(null); setReload(value => value + 1); };
+    const onResume = () => { if (resumeNeeded && document.visibilityState === 'visible') setReload(value => value + 1); };
+    window.addEventListener('focus', onResume);
+    document.addEventListener('visibilitychange', onResume);
     window.addEventListener('globalscore:identity-session', onIdentity);
-    return () => { alive = false; clearTimeout(timer); window.removeEventListener('globalscore:identity-session', onIdentity); };
-  }, [reload]);
+    return () => { alive = false; clearTimeout(timer); window.removeEventListener('focus', onResume); document.removeEventListener('visibilitychange', onResume); window.removeEventListener('globalscore:identity-session', onIdentity); };
+  }, [reload, location.search]);
   const plan = plans?.find((item) => item.id === (annual ? 'annual' : 'monthly'));
   const price = new Intl.NumberFormat('es-CO').format((plan?.amount_in_cents ?? (annual ? 23999900 : 1999900)) / 100);
   const purchase = async () => {
@@ -66,6 +84,7 @@ export default function PlusPage() {
   };
   return (
     <main className="plus-page" aria-labelledby="plus-title">
+      <PlusActivationModal open={Boolean(welcome) && active} onDismiss={() => { setWelcome(null); navigate(paths.dashboard); }} onExplore={() => { setWelcome(null); navigate(`${paths.dashboard}&view=matches`); }} />
       <div className="plus-page-inner">
         <header className="plus-page-toolbar">
           <Link to={paths.dashboard} className="plus-page-back"><ArrowLeft size={17} aria-hidden="true" /><span>VOLVER</span></Link>
@@ -104,7 +123,7 @@ export default function PlusPage() {
                 </ul>
                 <div className="plus-page-card-footer">
                   <p>{environment === 'test' ? 'Modo de prueba: no se realizan cobros reales ni se activa Plus.' : 'Pago seguro con Bold. Plus se activa después de confirmar tu pago.'}</p>
-                  {payment && <p role="status">{payment.fulfilled_at ? 'Pago confirmado. Tu acceso Plus está activo.' : payment.status === 'APPROVED' ? 'Pago de prueba aprobado. No activa Plus.' : payment.status === 'PENDING' ? 'Tu pago está pendiente de confirmación. Puedes revisar su estado sin volver a pagar.' : 'El pago no se completó. Puedes intentarlo de nuevo.'}</p>}
+                  {payment && <p role="status">{payment.status === 'APPROVED' && payment.fulfilled_at && active ? 'Pago confirmado. Tu acceso Plus está activo.' : payment.status === 'APPROVED' ? payment.environment === 'test' ? 'Pago de prueba aprobado. No activa Plus.' : 'Pago aprobado. Esperando la activación de Plus.' : payment.status === 'PENDING' ? 'Tu pago está pendiente de confirmación. Puedes revisar su estado sin volver a pagar.' : 'El pago no se completó. Puedes intentarlo de nuevo.'}</p>}
                   {message && <p role="alert">{message}</p>}
                   <div className="plus-page-actions">
                     <button type="button" className="plus-page-purchase" disabled={!plan || busy || (payment?.status === 'PENDING' && Boolean(payment.transaction_id))} onClick={purchase}>{busy ? 'Preparando pago…' : !plan ? 'Pagos no disponibles' : environment === 'test' ? 'Probar pago con Bold' : 'Pagar con Bold'}</button>

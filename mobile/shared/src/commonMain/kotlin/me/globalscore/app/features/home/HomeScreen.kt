@@ -94,6 +94,9 @@ import me.globalscore.app.features.ranking.logRankingError
 import me.globalscore.app.ui.TeamCrest
 import me.globalscore.app.features.plus.*
 import me.globalscore.app.features.plus.PlusAction
+import me.globalscore.app.features.plus.canWelcomePlusPurchase
+import me.globalscore.app.features.plus.hasWelcomedPlusPurchase
+import me.globalscore.app.features.plus.recordWelcomedPlusPurchase
 import me.globalscore.app.features.plus.PlusScreen
 import me.globalscore.app.initialBoldPaymentReference
 import me.globalscore.app.core.supabase.EXTERNAL_PLUS_CHECKOUT
@@ -168,8 +171,9 @@ internal fun HomeScreen(
             }
         }
     }
+    var pendingPurchase by rememberPlusWelcomeReference(authId, "pending")
     var screen by rememberSaveable(authId) {
-        mutableStateOf(if (EXTERNAL_PLUS_CHECKOUT && initialBoldPaymentReference() != null) "Plus" else "Inicio")
+        mutableStateOf(if (EXTERNAL_PLUS_CHECKOUT && (initialBoldPaymentReference() != null || !pendingPurchase.isNullOrBlank())) "Plus" else "Inicio")
     }
     var profileOrigin by rememberSaveable(authId) { mutableStateOf("Inicio") }
     var notificationsOrigin by rememberSaveable(authId) { mutableStateOf("Inicio") }
@@ -238,6 +242,19 @@ internal fun HomeScreen(
     var plusAccessLoaded by remember(repository, authId) { mutableStateOf(false) }
     var plusProbabilities by remember(repository, authId) { mutableStateOf<Map<String, Triple<Int?, Int?, Int?>>>(emptyMap()) }
     val plusActive = plusAccessLoaded && plusExpiry?.let { it > Clock.System.now() } == true
+    var pendingPlusWelcome by rememberSaveable(authId) { mutableStateOf<String?>(null) }
+    var welcomedPlusReference by rememberPlusWelcomeReference(authId)
+    var plusWelcomeOpen by rememberSaveable(authId) { mutableStateOf(false) }
+    var refreshedPlusReference by remember(authId) { mutableStateOf<String?>(null) }
+    LaunchedEffect(pendingPlusWelcome, plusActive, refreshedPlusReference) {
+        val reference = pendingPlusWelcome ?: return@LaunchedEffect
+        if (canWelcomePlusPurchase(welcomedPlusReference, reference, plusActive, refreshedPlusReference)) {
+            welcomedPlusReference = recordWelcomedPlusPurchase(welcomedPlusReference, reference)
+            pendingPurchase = null
+            pendingPlusWelcome = null
+            plusWelcomeOpen = true
+        }
+    }
     var showProbabilities by remember(repository, authId, preferenceUserId) { mutableStateOf<Boolean?>(null) }
     var probabilityPreferenceBusy by remember(repository, authId, preferenceUserId) { mutableStateOf(false) }
     var probabilityPreferenceError by remember(repository, authId, preferenceUserId) { mutableStateOf<String?>(null) }
@@ -247,6 +264,7 @@ internal fun HomeScreen(
         probabilityPreferenceBusy = true
         plusAccessLoaded = false
         probabilityPreferenceError = null
+        val refreshingReference = pendingPlusWelcome
         scope.launch {
             try {
                 val expiry = repository.loadPlusExpiry()
@@ -257,6 +275,7 @@ internal fun HomeScreen(
                 plusProbabilities = probabilities
                 showProbabilities = preference
                 plusAccessLoaded = true
+                refreshedPlusReference = refreshingReference.takeIf { active }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -267,6 +286,14 @@ internal fun HomeScreen(
             } finally {
                 probabilityPreferenceBusy = false
             }
+        }
+    }
+    var plusRefreshAttempts by remember(authId, pendingPlusWelcome) { mutableIntStateOf(0) }
+    LaunchedEffect(pendingPlusWelcome, probabilityPreferenceBusy, preferenceUserId, lifecycleState) {
+        if (pendingPlusWelcome != null && plusRefreshAttempts < 30 && preferenceUserId != null && refreshedPlusReference != pendingPlusWelcome && !probabilityPreferenceBusy && lifecycleState == Lifecycle.State.RESUMED) {
+            delay(5000)
+            plusRefreshAttempts++
+            refreshProbabilityPreference()
         }
     }
     fun saveProbabilityPreference(show: Boolean) {
@@ -392,6 +419,19 @@ internal fun HomeScreen(
     )
 
     MaterialTheme(colorScheme = palette, typography = typography) {
+        if (plusWelcomeOpen && plusActive) {
+            PlusActivationDialog(
+                dark = dark,
+                onClose = {
+                    plusWelcomeOpen = false
+                    screen = "Inicio"
+                },
+                onExplore = {
+                    plusWelcomeOpen = false
+                    screen = "Partidos"
+                },
+            )
+        }
         if (dashboard == null && !loadFailed) {
             TrophyLoading(dark, loadingStartedAt)
             return@MaterialTheme
@@ -439,7 +479,13 @@ internal fun HomeScreen(
                                 if (page != "Plus") Spacer(Modifier.height(8.dp))
                                 if (page == "Inicio") RefreshNoticeHost()
                                 when (page) {
-                                    "Plus" -> PlusScreen(Modifier.weight(1f), database = database, dark = dark, bottomPadding = bottomInset, onPaymentConfirmed = { refreshProbabilityPreference() }, onClose = { screen = plusOrigin })
+                                    "Plus" -> PlusScreen(Modifier.weight(1f), database = database, authId = authId, pendingReference = pendingPurchase, onReferenceChanged = { pendingPurchase = it }, dark = dark, bottomPadding = bottomInset, onPaymentConfirmed = { reference ->
+                                        if (!hasWelcomedPlusPurchase(welcomedPlusReference, reference)) {
+                                            pendingPlusWelcome = reference
+                                            refreshedPlusReference = null
+                                            plusRefreshAttempts = 0
+                                        } else pendingPurchase = null
+                                    }, onClose = { screen = plusOrigin })
                                     "Inicio", "Partidos" -> PullToRefreshBox(
                                         isRefreshing = dashboardLoading || (page == "Inicio" && rankingLoading),
                                         onRefresh = {

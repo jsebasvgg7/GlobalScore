@@ -119,10 +119,10 @@ private val DarkPlansBackground = Brush.verticalGradient(listOf(Color(0xFF151024
 internal fun plusBackgroundColor(dark: Boolean): Color = if (dark) Color(0xFF151024) else Color(0xFF3D22DD)
 
 @Composable
-internal fun PlusScreen(modifier: Modifier = Modifier, database: SupabaseClient, dark: Boolean, bottomPadding: androidx.compose.ui.unit.Dp, onPaymentConfirmed: () -> Unit, onClose: () -> Unit) {
+internal fun PlusScreen(modifier: Modifier = Modifier, database: SupabaseClient, authId: String, pendingReference: String?, onReferenceChanged: (String?) -> Unit, dark: Boolean, bottomPadding: androidx.compose.ui.unit.Dp, onPaymentConfirmed: (String) -> Unit, onClose: () -> Unit) {
     var selectedName by rememberSaveable { mutableStateOf(PlusPlan.Monthly.name) }
     val selected = PlusPlan.valueOf(selectedName)
-    val repository = remember(database) { BoldRepository(database) }
+    val repository = remember(database, authId) { BoldRepository(database, authId) }
     DisposableEffect(repository) { onDispose { repository.close() } }
     val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
@@ -131,7 +131,7 @@ internal fun PlusScreen(modifier: Modifier = Modifier, database: SupabaseClient,
     var environment by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
-    var reference by rememberSaveable { mutableStateOf(initialBoldPaymentReference()) }
+    var reference by rememberSaveable(authId) { mutableStateOf(initialBoldPaymentReference() ?: pendingReference?.takeIf { it.isNotBlank() }) }
     var paymentPending by rememberSaveable { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
     val planId = if (selected == PlusPlan.Annual) "annual" else "monthly"
@@ -147,6 +147,7 @@ internal fun PlusScreen(modifier: Modifier = Modifier, database: SupabaseClient,
             if (reference == null) {
                 val latest = repository.request("status")
                 reference = latest["reference"]?.jsonPrimitive?.contentOrNull
+                onReferenceChanged(reference)
             }
         } catch (error: Exception) {
             if (error is CancellationException) throw error
@@ -160,16 +161,17 @@ internal fun PlusScreen(modifier: Modifier = Modifier, database: SupabaseClient,
             try {
                 val result = repository.request("status", reference = current)
                 val status = result["status"]?.jsonPrimitive?.content
-                val fulfilled = result["fulfilled_at"] is JsonPrimitive && result["fulfilled_at"] != JsonNull
-                if (fulfilled) onPaymentConfirmed()
+                val fulfilled = isFulfilledPlusPurchase(result)
+                if (fulfilled) onPaymentConfirmed(current)
+                if (status in listOf("DECLINED", "VOIDED", "ERROR") || (status == "APPROVED" && result["environment"]?.jsonPrimitive?.contentOrNull == "test")) onReferenceChanged(null)
                 paymentPending = status == "PENDING" && result["transaction_id"] is JsonPrimitive && result["transaction_id"] != JsonNull
                 notice = when {
-                    fulfilled -> "Pago confirmado. Tu acceso Plus está activo."
-                    status == "APPROVED" -> "Pago de prueba aprobado. No activa Plus."
+                    fulfilled -> "Pago confirmado. Verificando tu acceso Plus."
+                    status == "APPROVED" -> if (result["environment"]?.jsonPrimitive?.contentOrNull == "test") "Pago de prueba aprobado. No activa Plus." else "Pago aprobado. Esperando la activación de Plus."
                     status == "PENDING" -> "Pago pendiente de confirmación. Puedes actualizar el estado sin volver a pagar."
                     else -> "El pago no se completó. Puedes intentarlo de nuevo."
                 }
-                if (status != "PENDING") return@LaunchedEffect
+                if (fulfilled || status in listOf("DECLINED", "VOIDED", "ERROR") || (status == "APPROVED" && result["environment"]?.jsonPrimitive?.contentOrNull == "test")) return@LaunchedEffect
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 notice = "No pudimos verificar el pago. Actualiza el estado para reintentar."
@@ -299,6 +301,7 @@ internal fun PlusScreen(modifier: Modifier = Modifier, database: SupabaseClient,
                                     val url = result["checkout_url"]?.jsonPrimitive?.content ?: error("Missing checkout")
                                     require(Regex("https://checkout[.]bold[.]co/(?:payment/)?LNK_[A-Za-z0-9_-]+").matches(url))
                                     reference = result["reference"]?.jsonPrimitive?.content
+                                    onReferenceChanged(reference)
                                     uriHandler.openUri(url)
                                 } catch (error: Exception) {
                                     if (error is CancellationException) throw error

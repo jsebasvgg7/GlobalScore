@@ -554,7 +554,7 @@ export default function MobileDashboard({
 }) {
   const navigate = useNavigate();
 
-  const [activePage, setActivePage] = useState(null);
+  const [activePage, setActivePage] = useState(() => new URLSearchParams(window.location.search).get('view') === 'matches' ? 'matches' : null);
   const [profileModal, setProfileModal] = useState(false);
   const [activeTab, setActiveTab] = useState("matches");
 

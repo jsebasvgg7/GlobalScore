@@ -3,6 +3,8 @@ import { supabase } from '../services/supabase/client';
 
 const empty = () => ({ owner: null, loaded: false, expires: 0, requested: false, matches: {}, error: false });
 let state = empty();
+let refreshCurrent;
+export const refreshPlusBenefits = async () => refreshCurrent ? refreshCurrent() : false;
 const listeners = new Set();
 const publish = (next) => { state = next; listeners.forEach((listener) => listener()); };
 const subscribe = (listener) => { listeners.add(listener); return () => listeners.delete(listener); };
@@ -31,14 +33,12 @@ export const useProbabilitySession = (currentUser, authenticatedId) => {
   const profileAuthId = currentUser?.auth_id;
   useLayoutEffect(() => {
     let alive = true;
-    let busy = false;
+    let inFlight;
     let expiryTimer;
     window.dispatchEvent(new Event('globalscore:identity-session'));
     publish(empty());
     if (!userId || !authenticatedId || profileAuthId !== authenticatedId) return;
-    const refresh = async () => {
-      if (busy) return;
-      busy = true;
+    const load = async () => {
       try {
         const { data: access, error } = await supabase.rpc('get_my_plus_access');
         if (error) throw error;
@@ -66,8 +66,17 @@ export const useProbabilitySession = (currentUser, authenticatedId) => {
         if (expires > Date.now()) checkExpiry();
       } catch {
         if (alive) publish({ ...empty(), owner: userId, loaded: true, error: true });
-      } finally { busy = false; }
+      }
+      return alive && valid(state);
     };
+    const refresh = async () => {
+      if (inFlight) await inFlight;
+      if (!alive) return false;
+      const request = load();
+      inFlight = request;
+      try { return await request; } finally { if (inFlight === request) inFlight = null; }
+    };
+    refreshCurrent = refresh;
     refresh();
     const timer = setInterval(refresh, 60_000);
     const onVisible = () => { if (document.visibilityState === 'visible') refresh(); };
@@ -76,6 +85,7 @@ export const useProbabilitySession = (currentUser, authenticatedId) => {
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       alive = false;
+      if (refreshCurrent === refresh) refreshCurrent = null;
       clearInterval(timer);
       clearTimeout(expiryTimer);
       window.removeEventListener('focus', refresh);

@@ -35,9 +35,21 @@ import LegalPage from './features/legal/LegalPage';
 import Footer from './shared/layout/Footer';
 
 const AdminPage = lazy(() => import('@/features/admin/page/AdminPage'));
+const PlusActivationPreview = import.meta.env.DEV
+  ? lazy(() => import('@/features/plus/preview/PlusActivationPreview'))
+  : null;
 
 export default function App() {
-  return <BrowserRouter><AppContent /></BrowserRouter>;
+  return (
+    <BrowserRouter>
+      <Routes>
+        {import.meta.env.DEV && <Route path="/preview/plus-activation" element={
+          <Suspense fallback={<PageLoader />}><PlusActivationPreview /></Suspense>
+        } />}
+        <Route path="*" element={<AppContent />} />
+      </Routes>
+    </BrowserRouter>
+  );
 }
 
 function AppContent() {
