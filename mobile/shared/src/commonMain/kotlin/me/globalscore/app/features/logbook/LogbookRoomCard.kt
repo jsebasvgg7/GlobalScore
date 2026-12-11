@@ -175,7 +175,11 @@ private fun LogbookCardMetric(
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         if (labelAbove) Text(label, color = MaterialTheme.colorScheme.primary, fontSize = 8.sp, lineHeight = 10.sp, fontWeight = FontWeight.Black, maxLines = 1)
         val font = if (prominent) 40 else if (compact) 20 else if (value.length > 4) 22 else if (goals) 29 else 31
-        Text(value, color = color, fontSize = font.sp, lineHeight = (font + 5).sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, maxLines = 1)
+        Text(
+            value, modifier = Modifier.fillMaxWidth(), color = color, fontSize = font.sp,
+            autoSize = if (prominent) androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = font.sp) else null,
+            lineHeight = (font + 5).sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, maxLines = 1,
+        )
         if (!labelAbove) Text(label, color = color, fontSize = if (compact) 8.sp else 12.sp, lineHeight = if (compact) 10.sp else 16.sp, textAlign = TextAlign.Center)
         if (labelAbove) Text(name ?: "—", Modifier.height(with(LocalDensity.current) { 24.sp.toDp() }), color = color, fontSize = 9.sp, lineHeight = 12.sp, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Box(Modifier.fillMaxWidth().height(with(LocalDensity.current) { 16.sp.toDp() }), contentAlignment = Alignment.Center) {
