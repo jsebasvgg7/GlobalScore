@@ -6,40 +6,40 @@ export const legalDocuments = {
     "description": "Las reglas para participar, cuidar tu cuenta y utilizar GlobalScore Plus.",
     "sections": [
       [
-        "Quién presta el servicio",
-        "GlobalScore es administrado por John Sebastian Vega Gonzalez, en Turbaco, Bolívar, Colombia. Puedes contactarnos en globalscore.oficial@gmail.com para consultas, solicitudes y reclamaciones relacionadas con el servicio."
-      ],
-      [
         "Qué es GlobalScore",
-        "GlobalScore permite registrar predicciones deportivas, consultar resultados, participar en clasificaciones y utilizar funciones de perfil, logros y Libreta Futbolera. Actualmente no ofrece premios ni recompensas económicas. Los puntos y logros no representan dinero, no son retirables y no constituyen una promesa de premios futuros."
+        "GlobalScore es una plataforma de entretenimiento que permite registrar pronósticos deportivos, consultar resultados y participar en clasificaciones. Estos términos explican las condiciones de uso, las responsabilidades sobre tu cuenta y el funcionamiento de GlobalScore Plus. También puedes utilizar las funciones de perfil, logros y Libreta Futbolera. Actualmente no se ofrecen premios ni recompensas económicas. Los puntos y logros no representan dinero, no pueden retirarse y no constituyen una promesa de premios futuros."
       ],
       [
         "Tu cuenta",
-        "Debes tener 18 años o más para crear una cuenta. Proporciona información veraz, protege tus credenciales y utiliza únicamente tu propia cuenta. Comunica cualquier acceso no autorizado al correo de contacto. No compartas contraseñas ni códigos de acceso con soporte."
+        "Para crear una cuenta debes tener 18 años o más, proporcionar información veraz y utilizar únicamente tu propia cuenta. Protege tus credenciales y comunica cualquier acceso no autorizado al correo de contacto indicado al final de este documento. No compartas contraseñas ni códigos de acceso con soporte."
       ],
       [
         "Predicciones y clasificaciones",
-        "El acceso gratuito permite crear y editar predicciones hasta 30 minutos antes del inicio del partido. Con Plus activo, el plazo se extiende hasta el inicio. La hora del servidor y el horario registrado del partido determinan el cierre. Los puntos dependen de las reglas de la modalidad y los resultados registrados; una corrección del resultado puede actualizar la clasificación. Las probabilidades son orientativas y no garantizan aciertos."
+        "Con el acceso gratuito puedes crear y editar predicciones hasta 30 minutos antes del inicio del partido. Con Plus activo, puedes hacerlo hasta el inicio. El cierre se determina mediante la hora del servidor y el horario registrado del partido. Los puntos se calculan según las reglas de cada modalidad y los resultados registrados; si un resultado se corrige, la clasificación puede actualizarse. Las probabilidades son orientativas y no garantizan aciertos."
       ],
       [
         "Acceso gratuito y GlobalScore Plus",
-        "GlobalScore dispone de funciones gratuitas y un plan opcional Plus. Plus añade edición de predicciones hasta el inicio, consulta de probabilidades y personalización del nombre y borde del perfil mientras el acceso esté activo. La compra no garantiza puntos, posiciones ni resultados deportivos. Los precios, la duración y el estado de disponibilidad se muestran antes de iniciar el pago. Consulta las condiciones de pagos para conocer los detalles."
+        "GlobalScore ofrece funciones gratuitas y un plan opcional Plus. Mientras esté activo, Plus permite editar predicciones hasta el inicio del partido, consultar probabilidades y personalizar el nombre y el borde del perfil. Comprar Plus no garantiza puntos, posiciones ni resultados deportivos. Antes de iniciar el pago se muestran el precio, la duración y la disponibilidad del plan. Los detalles de la compra se describen en las condiciones de pagos, cancelaciones y reembolsos."
       ],
       [
         "Contenido y convivencia",
-        "Publica solamente contenido que tengas derecho a utilizar. No suplantes personas, difundas contenido ilícito, acoses, automatices predicciones para manipular la competencia ni intentes alterar resultados o acceder sin permiso a datos y sistemas. La información visible en perfiles, rankings y salas puede ser consultada por otros participantes según cada función."
+        "Comparte únicamente contenido que tengas derecho a utilizar y respeta a los demás participantes. No suplantes personas, publiques contenido ilícito, acoses, automatices predicciones para manipular la competencia ni intentes alterar resultados o acceder sin permiso a datos o sistemas. Otros participantes pueden consultar la información visible en perfiles, clasificaciones y salas según cada función."
       ],
       [
         "Medidas ante el abuso",
-        "Podemos investigar y restringir acciones o suspender una cuenta ante incumplimientos, con medidas proporcionales al caso. Puedes solicitar revisión por correo. Estas medidas no eliminan los derechos que te correspondan por una compra ni autorizan retener un pago en contra de la ley."
+        "Ante un incumplimiento podemos investigar lo ocurrido, restringir acciones o suspender una cuenta mediante medidas proporcionales al caso. Puedes solicitar una revisión por correo. Estas medidas no eliminan los derechos derivados de una compra ni permiten retener un pago en contra de la ley."
       ],
       [
         "Disponibilidad y cambios",
-        "Pueden presentarse tareas de mantenimiento, fallos o cambios de horarios deportivos. Si una incidencia afecta una compra o el acceso contratado, comunícala para su revisión y solución conforme a tus derechos. Los cambios materiales de estas condiciones se informarán en el servicio y, cuando corresponda, requerirán una nueva aceptación; no alterarán retroactivamente las condiciones de una compra ya realizada."
+        "El servicio puede verse afectado por mantenimiento, fallos o cambios en los horarios deportivos. Si una incidencia afecta una compra o el acceso contratado, comunícala para su revisión y solución conforme a tus derechos. Informaremos en el servicio los cambios materiales de estas condiciones y, cuando corresponda, solicitaremos una nueva aceptación. Los cambios no modificarán retroactivamente las condiciones de una compra ya realizada."
       ],
       [
-        "Tus derechos y contacto",
-        "Estas condiciones se interpretan conforme a la legislación colombiana y no limitan derechos irrenunciables del consumidor. Para consultar o reclamar, escribe a globalscore.oficial@gmail.com. También puedes acudir a la Superintendencia de Industria y Comercio por los canales y procedimientos aplicables."
+        "Tus derechos",
+        "Estas condiciones se interpretan conforme a la legislación colombiana y no limitan los derechos irrenunciables del consumidor. Puedes enviar consultas y reclamaciones al correo de contacto o acudir a la Superintendencia de Industria y Comercio por los canales y procedimientos aplicables."
+      ],
+      [
+        "Responsable del servicio y contacto",
+        "GlobalScore es administrado por John Sebastian Vega Gonzalez, en Turbaco, Bolívar, Colombia. Para consultas, solicitudes o reclamaciones relacionadas con el servicio, escribe a globalscore.oficial@gmail.com."
       ]
     ]
   },

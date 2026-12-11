@@ -439,7 +439,7 @@ internal fun HomeScreen(
         val density = LocalDensity.current
         val keyboardVisible = WindowInsets.ime.getBottom(density) > 0
         val bottomInset = WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding()
-        val navigationClearance = if (keyboardVisible) 12.dp else 86.dp + bottomInset
+        val navigationClearance = if (keyboardVisible) 12.dp else if (screen == "Libreta") bottomInset else 86.dp + bottomInset
         Box(
             Modifier.fillMaxSize().background(palette.background).imePadding(),
         ) {
@@ -464,19 +464,19 @@ internal fun HomeScreen(
                         Box(
                             Modifier.fillMaxSize()
                                 .background(if (page == "Plus") plusBackgroundColor(dark) else palette.background)
-                                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+                                .windowInsetsPadding(WindowInsets.safeDrawing.only(if (page == "Libreta") WindowInsetsSides.Horizontal else WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
                             contentAlignment = Alignment.TopCenter,
                         ) {
-                            Column(Modifier.widthIn(max = 560.dp).fillMaxSize().padding(horizontal = if (page == "Plus") 0.dp else 20.dp)) {
+                            Column(Modifier.widthIn(max = 560.dp).fillMaxSize().padding(horizontal = if (page in listOf("Plus", "Libreta")) 0.dp else 20.dp)) {
                                 val data = dashboard?.let { current ->
                                     current.copy(matches = current.matches.map { it.copy(plusUntil = plusExpiry.takeIf { plusAccessLoaded }) })
                                 }
-                                if (page !in listOf("Partidos", "Ligas", "Premios", "Perfil", "Notificaciones", "Historial de rankings", "Mis notas", "Plus")) {
+                                if (page !in listOf("Partidos", "Ligas", "Premios", "Perfil", "Notificaciones", "Historial de rankings", "Mis notas", "Plus", "Libreta")) {
                                     HomeHeader(data?.name ?: "GlobalScore", data?.avatar, identityStyle,
                                         onPlus = openPlus, onNotifications = openNotifications,
                                         onProfile = openProfile)
                                 }
-                                if (page != "Plus") Spacer(Modifier.height(8.dp))
+                                if (page !in listOf("Plus", "Libreta")) Spacer(Modifier.height(8.dp))
                                 if (page == "Inicio") RefreshNoticeHost()
                                 when (page) {
                                     "Plus" -> PlusScreen(Modifier.weight(1f), database = database, authId = authId, plusActive = plusActive, accessLoaded = plusAccessLoaded, accessError = probabilityPreferenceError != null, onRefreshAccess = ::refreshProbabilityPreference, pendingReference = pendingPurchase, onReferenceChanged = { pendingPurchase = it }, dark = dark, bottomPadding = bottomInset, onPaymentConfirmed = { reference ->
@@ -635,10 +635,13 @@ internal fun HomeScreen(
                                     }
                                     "Libreta" -> {
                                         if (data != null) {
-                                            LogbookScreen(
-                                                database, data.userId, data.avatar, data.banner, navigationClearance,
-                                                scope, logbookWrites, dark = dark, onBack = { screen = "Inicio" },
-                                            )
+                                            me.globalscore.app.features.logbook.LogbookTheme(dark) {
+                                                me.globalscore.app.ApplyStatusBarTheme(true)
+                                                LogbookScreen(
+                                                    database, data.userId, data.avatar, data.banner, navigationClearance,
+                                                    scope, logbookWrites, dark = dark, onBack = { screen = "Inicio" },
+                                                )
+                                            }
                                         } else {
                                             AccountProgressHeader("Mi Libreta Futbolera") { screen = "Inicio" }
                                             RefreshNotice("No se pudo cargar tu cuenta para abrir la libreta.", dashboardLoading) { refreshDashboard(force = true) }
@@ -668,7 +671,7 @@ internal fun HomeScreen(
                     }
                 }
             }
-            if (!keyboardVisible && screen != "Plus") {
+            if (!keyboardVisible && screen !in listOf("Plus", "Libreta")) {
                 NavigationBar(
                     when (screen) { "Historial de rankings" -> "Ranking"; "Plus" -> "Perfil"; else -> screen },
                     onTab = {

@@ -38,6 +38,11 @@ internal actual fun rememberThemePreference(): MutableState<Boolean> {
 @Composable
 internal actual fun ApplyStatusBarTheme(dark: Boolean) {
     val window = LocalActivity.current?.window ?: return
+    DisposableEffect(window) {
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        val previous = controller.isAppearanceLightStatusBars
+        onDispose { controller.isAppearanceLightStatusBars = previous }
+    }
     SideEffect {
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = !dark
     }

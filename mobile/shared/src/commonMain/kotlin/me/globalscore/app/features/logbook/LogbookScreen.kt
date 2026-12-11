@@ -10,6 +10,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.clickable
@@ -24,15 +26,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
@@ -48,17 +46,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import globalscore.shared.generated.resources.Res
-import globalscore.shared.generated.resources.huge_arrow_left_double
 import globalscore.shared.generated.resources.huge_arrow_big_down_dash
 import globalscore.shared.generated.resources.huge_user_warning_02
-import globalscore.shared.generated.resources.logbook_group
-import globalscore.shared.generated.resources.logbook_pitch
-import globalscore.shared.generated.resources.stats_star
 import globalscore.shared.generated.resources.logbook_sort
 import globalscore.shared.generated.resources.logbook_disclosure
 import globalscore.shared.generated.resources.logbook_trash
-import globalscore.shared.generated.resources.profile_pencil
 import io.github.jan.supabase.SupabaseClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -67,16 +63,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import me.globalscore.app.ui.SkeletonBlock
-import me.globalscore.app.features.home.RemoteImage
-import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.roundToInt
-import kotlin.math.sin
 import org.jetbrains.compose.resources.painterResource
 
-private val logbookShape = RoundedCornerShape(12.dp)
-private val games = listOf("FIFA", "EA FC", "PES", "eFootball", "Otro")
-private val formations = listOf("4-3-3", "4-4-2", "4-2-3-1", "3-5-2", "5-3-2", "4-1-4-1", "3-4-3", "4-5-1")
+private val logbookShape = RoundedCornerShape(16.dp)
 private val positions = listOf("Portero", "Defensa", "Mediocampista", "Delantero")
 
 @Composable
@@ -92,13 +82,19 @@ internal fun LogbookScreen(
     onBack: () -> Unit,
 ) {
     val repository = remember(database, userId) { LogbookRepository(database, userId) }
+    val roomRepository = remember(database, userId) { LogbookRoomRepository(database) }
     val scope = rememberCoroutineScope()
     var selectedId by rememberSaveable(userId) { mutableStateOf<String?>(null) }
     var teams by remember(repository) { mutableStateOf<List<LogbookTeam>?>(null) }
     var busy by remember(repository) { mutableStateOf(false) }
     var refreshRequired by remember(repository) { mutableStateOf(false) }
     var error by remember(repository) { mutableStateOf<String?>(null) }
+    var pinnedRoom by remember(roomRepository) { mutableStateOf<LogbookPinnedRoom?>(null) }
+    var pinnedError by remember(roomRepository) { mutableStateOf(false) }
+    var pinnedRevision by remember(roomRepository) { mutableIntStateOf(0) }
     var showNewTeam by remember(repository) { mutableStateOf(false) }
+    var editingTeam by remember(repository) { mutableStateOf<LogbookTeam?>(null) }
+    var showTeamSelector by remember(repository) { mutableStateOf(false) }
     var removal by remember(repository) { mutableStateOf<LogbookRemoval?>(null) }
 
     var saveJob by remember(repository) { mutableStateOf<Job?>(null) }
@@ -109,6 +105,7 @@ internal fun LogbookScreen(
         teams = fresh
         if (fresh.none { it.id == selectedId }) selectedId = fresh.firstOrNull()?.id
         refreshRequired = false
+        pinnedRevision++
     }
 
     fun runRequest(change: (suspend () -> Unit)? = null) {
@@ -176,18 +173,28 @@ internal fun LogbookScreen(
 
     LaunchedEffect(repository) { runRequest() }
 
-    var roomsDestination by rememberSaveable(userId) { mutableStateOf<String?>(null) }
-    var showPlayers by rememberSaveable(userId) { mutableStateOf(false) }
+    var roomsDestination by rememberSaveable(userId) { mutableStateOf<LogbookRoomDestination?>(null) }
+    var requestedRoomId by rememberSaveable(userId) { mutableStateOf<String?>(null) }
+    var teamSection by rememberSaveable(userId) { mutableStateOf(LogbookSection.Record) }
+    var focusedPlayerId by rememberSaveable(userId, selectedId) { mutableStateOf<String?>(null) }
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    LaunchedEffect(roomRepository, lifecycleState, roomsDestination, pinnedRevision, busy) {
+        if (lifecycleState.isAtLeast(Lifecycle.State.RESUMED) && teams != null && roomsDestination == null && !busy) {
+            try {
+                pinnedRoom = roomRepository.pinned()
+                pinnedError = false
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                pinnedRoom = null
+                pinnedError = true
+            }
+        }
+    }
+    val section = if (roomsDestination != null) LogbookSection.Rooms else teamSection
+    val showPlayers = section == LogbookSection.Players
     val panelState = rememberSaveableStateHolder()
     val loaded = teams
-    if (roomsDestination != null && loaded != null) {
-        LogbookRoomsScreen(database, userId, loaded, bottomPadding, openFavorite = roomsDestination == "favorite") {
-            roomsDestination = null
-            runRequest()
-        }
-        return
-    }
-
     val active = loaded?.firstOrNull { it.id == selectedId }?.let { base ->
         pending.filter { it.teamId == base.id }.fold(base) { team, change ->
             val old = change.count(team)
@@ -197,98 +204,121 @@ internal fun LogbookScreen(
     val countersEnabled = !busy && !refreshRequired
     val editable = countersEnabled && pending.isEmpty()
     val colors = MaterialTheme.colorScheme
+    fun selectSection(destination: LogbookSection) {
+        if (!editable) return
+        requestedRoomId = null
+        if (destination == LogbookSection.Rooms) roomsDestination = LogbookRoomDestination.List
+        else {
+            val leavingRoom = roomsDestination != null
+            roomsDestination = null
+            teamSection = destination
+            if (leavingRoom) runRequest()
+        }
+    }
+    fun deleteTeam() {
+        active?.let { team -> removal = LogbookRemoval(team.name) { repository.deleteTeam(team.id) } }
+    }
     if (error != null) RefreshNotice(error.orEmpty(), busy) { runRequest() }
-    Column(Modifier.fillMaxSize()) {
-        RefreshNoticeHost()
-        LazyColumn(
-            Modifier.weight(1f),
-            contentPadding = PaddingValues(bottom = bottomPadding),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+    if (pinnedError && error == null) RefreshNotice("No se pudo actualizar la sala fijada.", false) { pinnedRevision++ }
+    if (roomsDestination != null && loaded != null) {
+        LogbookRoomsScreen(
+            database, userId, loaded, bottomPadding,
+            openFavorite = roomsDestination == LogbookRoomDestination.Favorite,
+            initialRoomId = requestedRoomId,
+            selectedTeam = active, avatar = avatar, banner = banner,
+            teamActionsEnabled = editable,
+            onAddTeam = { showNewTeam = true }, onSwitchTeam = { showTeamSelector = true },
+            onEditTeam = { editingTeam = active }, onDeleteTeam = ::deleteTeam,
+            onSection = ::selectSection,
+            onRoomsChanged = { pinnedRoom = null; pinnedRevision++ },
         ) {
-            item(key = "team-header") {
-                LogbookTeamHeader(
-                    active, loaded.orEmpty(), avatar, banner, dark, editable, loaded != null && editable,
-                    onBack = onBack,
-                    onRooms = { roomsDestination = "list" },
-                    onFavorite = { roomsDestination = "favorite" },
-                    onSelect = { selectedId = it.id },
-                    onAdd = { showNewTeam = true },
-                    onSave = { name, game, formation, onSaved ->
-                        if (active != null) runRequest {
-                            repository.saveTeam(active.id, name, game, formation)
-                            onSaved()
-                        }
-                    },
-                )
-            }
-            if (loaded == null && error == null) {
-                items(3) { SkeletonBlock(Modifier.fillMaxWidth().height(82.dp), logbookShape) }
-            }
-            if (!busy && loaded.isNullOrEmpty()) {
-                item { EmptyContent("No hay equipos disponibles", Modifier.fillParentMaxHeight(0.65f)) }
-            }
-            if (active != null) {
-                item(key = "team-content") {
-                    Box(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                        if (showPlayers) {
-                            panelState.SaveableStateProvider("players:${active.id}") {
-                                LogbookPlayers(
-                                    active, editable, countersEnabled,
-                                    onDelete = { player ->
-                                        removal = LogbookRemoval(player.name, player = true) { repository.deletePlayer(player.id) }
-                                    },
-                                    onAdd = { name, position, clear ->
-                                        runRequest { repository.savePlayer(active.id, null, name, position); clear() }
-                                    },
-                                    onReorder = { ids -> runRequest { repository.reorderPlayers(active.id, ids) } },
-                                    onChange = { playerId, counter, delta -> changeCounter(active.id, playerId, counter, delta) },
-                                )
+            roomsDestination = null
+            requestedRoomId = null
+            runRequest()
+        }
+    } else {
+        Column(Modifier.fillMaxSize().background(colors.background)) {
+            RefreshNoticeHost()
+            LazyColumn(
+                Modifier.weight(1f), contentPadding = PaddingValues(bottom = bottomPadding),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+            ) {
+                item(key = "team-header") {
+                    LogbookHeader(active, avatar, banner, enabled = loaded != null && editable, onBack = onBack, onAdd = { showNewTeam = true }, backEnabled = !busy) {
+                        LogbookAction(LogbookSymbol.Delete, "Eliminar equipo", editable && active != null, onClick = ::deleteTeam)
+                        LogbookAction(LogbookSymbol.Switch, "Cambiar equipo", editable && !loaded.isNullOrEmpty()) { showTeamSelector = true }
+                        LogbookAction(LogbookSymbol.Edit, "Editar equipo", editable && active != null) { editingTeam = active }
+                    }
+                }
+                item(key = "team-tabs") {
+                    Column(Modifier.padding(top = 4.dp, start = 20.dp, end = 20.dp)) {
+                        pinnedRoom?.let { pinned ->
+                            LogbookRoomLink("${pinned.teamName} vs ${pinned.rivalName ?: "Esperando rival"}", editable) {
+                                requestedRoomId = pinned.id
+                                roomsDestination = LogbookRoomDestination.List
                             }
-                        } else {
-                            panelState.SaveableStateProvider("summary:${active.id}") {
-                                LogbookTeamSummary(active, countersEnabled) { counter, delta ->
-                                    changeCounter(active.id, null, counter, delta)
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        LogbookTabs(
+                            listOf(LogbookSection.Record to "Récord", LogbookSection.Players to "Plantilla", LogbookSection.Rooms to "Salas"),
+                            section, editable, onSelect = ::selectSection,
+                        )
+                    }
+                }
+                if (loaded == null && error == null) {
+                    items(3) { SkeletonBlock(Modifier.fillMaxWidth().padding(20.dp).height(82.dp), logbookShape) }
+                }
+                if (!busy && loaded.isNullOrEmpty()) {
+                    item { EmptyContent("Crea tu primer equipo con el + de tu foto", Modifier.fillParentMaxHeight(0.45f)) }
+                }
+                if (active != null) {
+                    item(key = "team-content") {
+                        Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                            if (showPlayers) {
+                                panelState.SaveableStateProvider("players:${active.id}") {
+                                    LogbookPlayers(
+                                        active, editable, countersEnabled,
+                                        focusedPlayerId = focusedPlayerId,
+                                        onFocusHandled = { handledId -> if (focusedPlayerId == handledId) focusedPlayerId = null },
+                                        onFocusPlayer = { focusedPlayerId = it },
+                                        onDelete = { player -> removal = LogbookRemoval(player.name, player = true) { repository.deletePlayer(player.id) } },
+                                        onAdd = { name, position, clear -> runRequest { repository.savePlayer(active.id, null, name, position); clear() } },
+                                        onReorder = { ids -> runRequest { repository.reorderPlayers(active.id, ids) } },
+                                        onChange = { playerId, counter, delta -> changeCounter(active.id, playerId, counter, delta) },
+                                    )
+                                }
+                            } else {
+                                panelState.SaveableStateProvider("summary:${active.id}") {
+                                    LogbookRecord(
+                                        active, countersEnabled,
+                                        onTopScorer = { playerId -> focusedPlayerId = playerId; teamSection = LogbookSection.Players },
+                                        onChange = { counter, delta -> changeCounter(active.id, null, counter, delta) },
+                                    )
                                 }
                             }
                         }
-                        Surface(
-                            onClick = { showPlayers = !showPlayers },
-                            modifier = Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-8).dp).size(40.dp),
-                            shape = CircleShape,
-                            color = colors.surface,
-                            contentColor = colors.primary,
-                            border = BorderStroke(1.5.dp, colors.primary),
-                            shadowElevation = 2.dp,
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    painterResource(if (showPlayers) Res.drawable.logbook_pitch else Res.drawable.logbook_group),
-                                    if (showPlayers) "Mostrar resumen y goles" else "Mostrar jugadores",
-                                    Modifier.size(23.dp),
-                                )
-                            }
-                        }
                     }
-                }
-                item {
-                    OutlinedButton(
-                        onClick = { removal = LogbookRemoval(active.name) { repository.deleteTeam(active.id) } },
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = editable,
-                        shape = logbookShape,
-                        border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.30f)),
-                        colors = ButtonDefaults.outlinedButtonColors(containerColor = colors.surface, contentColor = colors.primary),
-                    ) { Text("Borrar este equipo", fontWeight = FontWeight.Bold) }
                 }
             }
         }
     }
 
-    if (showNewTeam) {
-        LogbookNewTeamDialog(busy, error, onDismiss = { if (!busy) { showNewTeam = false; error = null } }) { name, game, formation ->
+    if (showTeamSelector) {
+        LogbookTeamPicker(loaded.orEmpty(), selectedId, onDismiss = { showTeamSelector = false }, onSelect = {
+            selectedId = it.id
+            showTeamSelector = false
+        }, onAdd = { showTeamSelector = false; showNewTeam = true })
+    }
+    if (showNewTeam || editingTeam != null) {
+        val editing = editingTeam
+        LogbookTeamDialog(editing, avatar, busy, error, onDismiss = {
+            if (!busy) { showNewTeam = false; editingTeam = null; error = null }
+        }) { name, game, formation ->
             runRequest {
-                selectedId = repository.saveTeam(null, name, game, formation)
+                val id = repository.saveTeam(editing?.id, name, game, formation)
+                if (editing == null) selectedId = id
                 showNewTeam = false
+                editingTeam = null
             }
         }
     }
@@ -318,237 +348,10 @@ private data class LogbookChange(val teamId: String, val playerId: String?, val 
     fun count(team: LogbookTeam): Int? =
         if (playerId == null) team.count(counter) else team.players.firstOrNull { it.id == playerId }?.count(counter)
 
-    fun adjust(value: Int): Int = (value.toLong() + delta).coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
+    fun adjust(value: Int): Int = logbookCounterValue(value, delta)
 }
 
 private class LogbookRemoval(val name: String, val player: Boolean = false, val delete: suspend () -> Unit)
-
-@Composable
-private fun LogbookTeamHeader(
-    team: LogbookTeam?, teams: List<LogbookTeam>, avatar: String?, banner: String?,
-    dark: Boolean, editable: Boolean, ready: Boolean, onBack: () -> Unit, onRooms: () -> Unit, onFavorite: () -> Unit,
-    onSelect: (LogbookTeam) -> Unit, onAdd: () -> Unit, onSave: (String, String, String, () -> Unit) -> Unit,
-) {
-    val colors = MaterialTheme.colorScheme
-    var editing by rememberSaveable(team?.id) { mutableStateOf(false) }
-    var name by rememberSaveable(team?.id, team?.name) { mutableStateOf(team?.name.orEmpty()) }
-    var game by rememberSaveable(team?.id, team?.game) { mutableStateOf(team?.game.orEmpty()) }
-    var formation by rememberSaveable(team?.id, team?.formation) { mutableStateOf(team?.formation.orEmpty()) }
-    val shape = RoundedCornerShape(30.dp)
-    val bannerHeight = 146.dp
-    val detailsInset = 22.dp
-    val headerBorder = BorderStroke(1.dp, if (dark) colors.primary.copy(alpha = 0.15f) else Color(0xFFD8D8D8))
-    Surface(
-        Modifier.fillMaxWidth(),
-        shape = shape,
-        color = if (dark) colors.primary.copy(alpha = 0.07f).compositeOver(colors.background) else Color(0xFFF6F4FF),
-        contentColor = colors.primary,
-        border = headerBorder,
-    ) {
-        Column(Modifier.padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 10.dp)) {
-            Box(Modifier.fillMaxWidth().height(bannerHeight + 36.dp)) {
-                Box(Modifier.fillMaxWidth().height(bannerHeight).clip(shape).background(colors.tertiary)) {
-                    RemoteImage(banner, Modifier.matchParentSize(), ContentScale.Crop)
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp).height(36.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            Modifier.size(36.dp).clickable(role = Role.Button, onClick = onBack),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(painterResource(Res.drawable.huge_arrow_left_double), "Volver a Inicio", Modifier.size(20.dp), tint = colors.onTertiary)
-                        }
-                        Surface(shape = CircleShape, color = colors.surface, contentColor = colors.primary) {
-                            Row(Modifier.height(30.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    Modifier.width(32.dp).fillMaxHeight().clickable(enabled = ready, role = Role.Button, onClick = onFavorite),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(painterResource(Res.drawable.stats_star), "Abrir sala favorita", Modifier.size(14.dp))
-                                }
-                                Box(Modifier.height(13.dp).width(1.dp).background(colors.primary.copy(alpha = 0.25f)))
-                                Box(
-                                    Modifier.fillMaxHeight().clickable(enabled = ready, role = Role.Button, onClick = onRooms)
-                                        .padding(horizontal = 10.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text("Salas", style = MaterialTheme.typography.labelLarge)
-                                }
-                            }
-                        }
-                    }
-                }
-                Row(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = detailsInset, end = 24.dp),
-                    verticalAlignment = Alignment.Bottom,
-                ) {
-                    Surface(
-                        Modifier.size(88.dp),
-                        shape = CircleShape, color = colors.tertiary, border = BorderStroke(3.dp, colors.surface),
-                    ) {
-                        RemoteImage(avatar, Modifier.fillMaxSize(), ContentScale.Crop)
-                    }
-                    if (teams.isNotEmpty()) {
-                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                            LogbookSelect(
-                                "Mi equipo", teams, { it.name }, editable && !editing,
-                                flat = true, onSelect = onSelect,
-                            )
-                        }
-                    }
-                }
-            }
-            Column(Modifier.fillMaxWidth().padding(start = detailsInset, end = 8.dp, top = 12.dp)) {
-                if (team != null) {
-                    if (editing) {
-                        LogbookNameField(name, 30, "Nombre del equipo", editable) { name = it }
-                        LogbookSelect("Formación: $formation", formations, { it }, editable, compact = true) { formation = it }
-                        LogbookSelect("Juego: $game", (games + team.game).distinct(), { it }, editable, compact = true) { game = it }
-                        Row(Modifier.align(Alignment.End)) {
-                            TextButton(onClick = {
-                                name = team.name
-                                game = team.game
-                                formation = team.formation
-                                editing = false
-                            }) { Text("Cancelar") }
-                            TextButton(onClick = {
-                                onSave(name.trim(), game, formation) { editing = false }
-                            }, enabled = editable && name.isNotBlank()) { Text("Guardar") }
-                        }
-                    } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(team.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                            Text("Formación: ${team.formation}", style = MaterialTheme.typography.bodyMedium, lineHeight = 18.sp)
-                            Text("Juego: ${team.game}", style = MaterialTheme.typography.bodyMedium, lineHeight = 18.sp)
-                        }
-                    }
-                } else if (ready) {
-                    Text("Crea un equipo para registrar tu temporada.")
-                }
-                if (!editing) {
-                    Row(
-                        Modifier.align(Alignment.End),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        OutlinedIconButton(
-                            onClick = onAdd, enabled = ready,
-                            modifier = Modifier.size(32.dp).semantics { contentDescription = "Crear equipo" },
-                            border = headerBorder,
-                        ) {
-                            val tint = LocalContentColor.current
-                            Canvas(Modifier.size(16.dp)) {
-                                val arm = 6.5.dp.toPx()
-                                val stroke = 1.75.dp.toPx()
-                                drawLine(tint, center - Offset(arm, 0f), center + Offset(arm, 0f), stroke, StrokeCap.Round)
-                                drawLine(tint, center - Offset(0f, arm), center + Offset(0f, arm), stroke, StrokeCap.Round)
-                            }
-                        }
-                        if (team != null) {
-                            OutlinedIconButton(
-                                onClick = { editing = true }, enabled = editable,
-                                modifier = Modifier.size(32.dp),
-                                border = headerBorder,
-                            ) {
-                                Icon(painterResource(Res.drawable.profile_pencil), "Editar equipo", Modifier.size(16.dp))
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-private enum class MatchMetric(val label: String, val title: String, val counter: LogbookCounter?) {
-    Played("JUG", "Jugados", null),
-    Won("GAN", "Ganados", LogbookCounter.Wins),
-    Drawn("EMP", "Empatados", LogbookCounter.Draws),
-    Lost("PER", "Perdidos", LogbookCounter.Losses);
-
-    fun value(team: LogbookTeam): Long = counter?.let { team.count(it).toLong() } ?: team.played
-}
-
-@Composable
-private fun LogbookTeamSummary(team: LogbookTeam, enabled: Boolean, onChange: (LogbookCounter, Int) -> Unit) {
-    var metric by rememberSaveable(team.id) { mutableStateOf(MatchMetric.Played) }
-    val value = metric.value(team)
-    val counter = metric.counter
-    LogbookCard(tinted = true, shape = RoundedCornerShape(30.dp)) {
-        Column(Modifier.padding(end = 32.dp)) {
-            Text("resumen de temporada", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text("JUG suma los partidos ganados, empatados y perdidos.", style = MaterialTheme.typography.bodySmall)
-        }
-        SeasonProgress(metric.title, value, enabled, modifier = Modifier.align(Alignment.CenterHorizontally),
-            onChange = counter?.let { selectedCounter -> { delta -> onChange(selectedCounter, delta) } })
-        Row(
-            Modifier.align(Alignment.CenterHorizontally).widthIn(max = 264.dp).fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            MatchMetric.entries.forEach { candidate ->
-                LogbookStat(candidate.label, candidate.value(team).toString(), Modifier.weight(1f), metric == candidate, tall = true) {
-                    metric = candidate
-                }
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        Text("marcadores de goles", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Text("GA incluye los goles de tus jugadores y los autogoles del rival.", style = MaterialTheme.typography.bodySmall)
-        Row(
-            Modifier.align(Alignment.CenterHorizontally).widthIn(max = 208.dp).fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
-        ) {
-            LogbookStat("GA", team.goalsFor.toString(), Modifier.weight(1f), filled = true, tall = true)
-            VerticalCounter("GC", "Goles en contra", team.count(LogbookCounter.Conceded).toLong(), Modifier.weight(1f), enabled, tall = true) {
-                onChange(LogbookCounter.Conceded, it)
-            }
-            val difference = if (team.difference > 0) "+${team.difference}" else team.difference.toString()
-            LogbookStat("+/−", difference, Modifier.weight(1f), filled = true, tall = true)
-        }
-    }
-}
-
-@Composable
-private fun SeasonProgress(
-    title: String, value: Long, enabled: Boolean, modifier: Modifier = Modifier, onChange: ((Int) -> Unit)?,
-) {
-    val colors = MaterialTheme.colorScheme
-    val start = value / 100 * 100
-    val sweep = (value - start) * 1.8f
-    Column(modifier.widthIn(max = 272.dp).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val radius = (maxWidth - 24.dp).coerceAtLeast(0.dp) / 2
-            Box(Modifier.fillMaxWidth().height(radius + 16.dp)) {
-                Canvas(Modifier.matchParentSize()) {
-                    val stroke = 16.dp.toPx()
-                    val r = radius.toPx()
-                    val center = Offset(size.width / 2, size.height - stroke / 2)
-                    val topLeft = Offset(center.x - r, center.y - r)
-                    val arcSize = Size(r * 2, r * 2)
-                    drawArc(colors.onSurface.copy(alpha = 0.13f), 180f, 180f, false, topLeft, arcSize, style = Stroke(stroke))
-                    drawArc(colors.tertiary, 180f, sweep, false, topLeft, arcSize, style = Stroke(stroke))
-                    val radians = (180 + sweep) * PI / 180
-                    val marker = Offset(center.x + r * cos(radians).toFloat(), center.y + r * sin(radians).toFloat())
-                    drawCircle(colors.surface, 11.dp.toPx(), marker)
-                    drawCircle(colors.tertiary, 9.dp.toPx(), marker)
-                }
-                Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(title, style = MaterialTheme.typography.labelLarge)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (onChange != null) LogbookCounterButton("−", "Restar: $title", enabled && value > 0) { onChange(-1) }
-                        Text(value.toString(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                        if (onChange != null) LogbookCounterButton("+", "Sumar: $title", enabled && value < Int.MAX_VALUE) { onChange(1) }
-                    }
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(start.toString(), style = MaterialTheme.typography.labelSmall)
-            Text((start + 100).toString(), style = MaterialTheme.typography.labelSmall)
-        }
-    }
-}
 
 @Composable
 private fun LogbookStat(
@@ -577,37 +380,22 @@ private fun LogbookStat(
 @Composable
 private fun LogbookPlayers(
     team: LogbookTeam, editable: Boolean, countersEnabled: Boolean,
+    focusedPlayerId: String?, onFocusHandled: (String) -> Unit, onFocusPlayer: (String) -> Unit,
     onDelete: (LogbookPlayer) -> Unit,
     onAdd: (String, String, () -> Unit) -> Unit, onReorder: (List<String>) -> Unit,
     onChange: (String?, LogbookCounter, Int) -> Unit,
 ) {
     var draftOrder by remember(team.players.map { it.id }) { mutableStateOf<List<String>?>(null) }
     val playersById = team.players.associateBy { it.id }
-    val top = team.players.maxByOrNull { it.count(LogbookCounter.Goals) }
-    LogbookCard(tinted = true, shape = RoundedCornerShape(30.dp)) {
-        Row(
-            Modifier.fillMaxWidth().padding(end = 32.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            IconButton(
-                enabled = editable && team.players.size > 1 && draftOrder == null,
-                onClick = { draftOrder = team.players.map { it.id } },
-                modifier = Modifier.size(40.dp),
-                colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.primary),
-            ) {
-                Icon(painterResource(Res.drawable.logbook_sort), "Ordenar jugadores", Modifier.size(21.dp))
-            }
-            Column(Modifier.weight(1f)) {
-                Text("jugadores destacados", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(
-                    top?.takeIf { it.count(LogbookCounter.Goals) > 0 }?.let {
-                        "Máximo goleador: ${it.name} (${it.count(LogbookCounter.Goals)})."
-                    } ?: "Los goles de la plantilla suman a GA.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-        }
+    val focusedPlayer = logbookPlayerToFocus(team, focusedPlayerId)
+    val top = logbookTopScorer(team)
+    Column(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(
+            top?.let { "Máximo goleador: ${it.name} (${it.count(LogbookCounter.Goals)})." } ?: "Los goles de la plantilla suman a GA.",
+            modifier = Modifier.fillMaxWidth().clickable(enabled = top != null, role = Role.Button) { top?.let { onFocusPlayer(it.id) } }.padding(bottom = 6.dp),
+            textAlign = TextAlign.Center, fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.65f), style = MaterialTheme.typography.bodyMedium,
+        )
 
         val order = draftOrder
         if (order != null) {
@@ -629,14 +417,21 @@ private fun LogbookPlayers(
                 TextButton(onClick = {
                     onReorder(order)
                     draftOrder = null
-                }, enabled = editable && order != team.players.map { it.id }) { Text("Guardar orden") }
+                }, enabled = editable && (order != team.players.map { it.id } || team.playerOrder == LogbookPlayerOrder.Goals)) { Text("Guardar orden") }
             }
         } else {
-            LogbookNewPlayer(team.id, editable, onAdd)
+            LogbookNewPlayer(
+                team.id, editable, canSort = editable && team.players.size > 1,
+                onSort = { draftOrder = team.players.map { it.id } }, onAdd = onAdd,
+            )
             if (team.players.isEmpty()) EmptyContent("No hay jugadores disponibles")
             team.players.forEach { player ->
                 key(player.id) {
-                    LogbookPlayerRow(player, editable, countersEnabled, { onDelete(player) }) { counter, delta ->
+                    LogbookPlayerRow(
+                        player, editable, countersEnabled, { onDelete(player) },
+                        focusRequested = focusedPlayer?.id == player.id,
+                        onFocusHandled = onFocusHandled,
+                    ) { counter, delta ->
                         onChange(player.id, counter, delta)
                     }
                 }
@@ -663,7 +458,7 @@ private fun LogbookSortRow(player: LogbookPlayer, index: Int, count: Int, move: 
             IntOffset(0, offset.roundToInt())
         },
         shape = logbookShape, color = colors.surface, contentColor = colors.primary,
-        border = BorderStroke(1.dp, colors.primary.copy(alpha = if (origin == null) 0.18f else 0.65f)),
+        border = BorderStroke(1.dp, if (origin == null) colors.outline else colors.primary),
         shadowElevation = if (origin == null) 0.dp else 3.dp,
     ) {
         Row(Modifier.height(rowHeight), verticalAlignment = Alignment.CenterVertically) {
@@ -699,7 +494,7 @@ private fun LogbookSortRow(player: LogbookPlayer, index: Int, count: Int, move: 
             }
             Column(Modifier.weight(1f).padding(end = 10.dp)) {
                 Text(player.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(player.position, style = MaterialTheme.typography.labelSmall)
+                Text(player.position, style = MaterialTheme.typography.bodySmall, color = colors.primary.copy(alpha = 0.65f))
             }
         }
     }
@@ -711,23 +506,33 @@ private fun LogbookPlayerRow(
     enabled: Boolean,
     countersEnabled: Boolean,
     onDelete: () -> Unit,
+    focusRequested: Boolean = false,
+    onFocusHandled: (String) -> Unit = {},
     onChange: (LogbookCounter, Int) -> Unit,
 ) {
     var expanded by rememberSaveable(player.id) { mutableStateOf(false) }
+    val focusRequester = remember(player.id) { BringIntoViewRequester() }
+    LaunchedEffect(player.id, focusRequested) {
+        if (focusRequested) {
+            expanded = true
+            try {
+                withFrameNanos { }
+                focusRequester.bringIntoView()
+            } finally {
+                onFocusHandled(player.id)
+            }
+        }
+    }
     val colors = MaterialTheme.colorScheme
-    val metrics = listOf(
-        Triple("GOL", "Goles", LogbookCounter.Goals),
-        Triple("ASI", "Asistencias", LogbookCounter.Assists),
-        Triple("MVP", "MVP", LogbookCounter.Mvp),
-    )
+    val large = LocalDensity.current.fontScale > 1.5f
     Surface(
-        Modifier.fillMaxWidth(), shape = logbookShape, color = colors.surface, contentColor = colors.primary,
-        border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.24f)),
+        Modifier.fillMaxWidth().bringIntoViewRequester(focusRequester), shape = logbookShape, color = colors.surface, contentColor = colors.primary,
+        border = BorderStroke(1.dp, colors.outline),
     ) {
-        Box {
+        Column {
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 52.dp)
-                    .padding(start = 4.dp, end = 10.dp, top = 2.dp, bottom = if (expanded) 6.dp else 2.dp),
+                Modifier.fillMaxWidth().heightIn(min = 64.dp)
+                    .padding(start = 8.dp, end = 12.dp, top = 2.dp, bottom = if (expanded) 6.dp else 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -737,35 +542,48 @@ private fun LogbookPlayerRow(
                             painterResource(Res.drawable.logbook_disclosure),
                             if (expanded) "Contraer ${player.name}" else "Desplegar ${player.name}",
                             Modifier.size(18.dp).graphicsLayer { rotationZ = if (expanded) 180f else 0f },
+                            tint = colors.primary,
                         )
                     }
                     if (expanded) {
                         IconButton(onClick = onDelete, enabled = enabled, modifier = Modifier.size(34.dp)) {
-                            Icon(painterResource(Res.drawable.logbook_trash), "Borrar ${player.name}", Modifier.size(16.dp))
+                            Icon(painterResource(Res.drawable.logbook_trash), "Borrar ${player.name}", Modifier.size(16.dp), tint = colors.primary)
                         }
                     }
                 }
                 Column(Modifier.weight(1f).clickable { expanded = !expanded }.padding(vertical = 6.dp)) {
                     Text(
                         player.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        maxLines = if (large) 2 else 1, overflow = TextOverflow.Ellipsis,
                     )
-                    Text(player.position, style = MaterialTheme.typography.labelSmall)
+                    Text(player.position, style = MaterialTheme.typography.bodySmall, color = colors.primary.copy(alpha = 0.65f))
                 }
-                metrics.forEach { (label, description, counter) ->
-                    if (expanded) {
-                        VerticalCounter(label, description, player.count(counter).toLong(), Modifier.width(40.dp), countersEnabled, compact = true) {
-                            onChange(counter, it)
-                        }
-                    } else {
-                        Column(Modifier.widthIn(min = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(label, style = MaterialTheme.typography.labelSmall)
-                            Text(player.count(counter).toString(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                        }
-                    }
+                if (!large) LogbookPlayerMetrics(player, expanded, countersEnabled, false, onChange)
+            }
+            if (large) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    LogbookPlayerMetrics(player, expanded, countersEnabled, true, onChange)
                 }
             }
+        }
+    }
+}
 
+@Composable
+private fun RowScope.LogbookPlayerMetrics(
+    player: LogbookPlayer, expanded: Boolean, enabled: Boolean, stretch: Boolean,
+    onChange: (LogbookCounter, Int) -> Unit,
+) {
+    val metrics = listOf(Triple("GOL", "Goles", LogbookCounter.Goals), Triple("ASI", "Asistencias", LogbookCounter.Assists), Triple("MVP", "MVP", LogbookCounter.Mvp))
+    metrics.forEach { (label, description, counter) ->
+        val modifier = if (stretch) Modifier.weight(1f) else if (expanded) Modifier.width(40.dp) else Modifier.widthIn(min = 32.dp)
+        if (expanded) {
+            VerticalCounter(label, description, player.count(counter).toLong(), modifier, enabled, compact = true) { onChange(counter, it) }
+        } else {
+            Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(label, style = MaterialTheme.typography.labelSmall)
+                Text(player.count(counter).toString(), fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
+            }
         }
     }
 }
@@ -803,14 +621,14 @@ private fun LogbookCounterButton(symbol: String, label: String, enabled: Boolean
 @Composable
 private fun LogbookRival(value: Int, enabled: Boolean, onChange: (Int) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Surface(Modifier.fillMaxWidth(), shape = logbookShape, color = colors.primary.copy(alpha = 0.10f), contentColor = colors.primary) {
+    Surface(Modifier.fillMaxWidth(), shape = logbookShape, color = colors.surfaceVariant, contentColor = colors.primary, border = BorderStroke(1.dp, colors.outline)) {
         Row(
-            Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically,
+            Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Icon(painterResource(Res.drawable.huge_user_warning_02), null, Modifier.size(18.dp))
+            Icon(painterResource(Res.drawable.huge_user_warning_02), null, Modifier.size(18.dp), tint = colors.primary)
             Column(Modifier.weight(1f)) {
-                Text("rival (autogol)", fontWeight = FontWeight.Bold)
+                Text("rival (autogol)", style = MaterialTheme.typography.titleMedium)
                 Text("Suma a GA", style = MaterialTheme.typography.bodySmall)
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -827,19 +645,18 @@ private fun LogbookRival(value: Int, enabled: Boolean, onChange: (Int) -> Unit) 
 
 @Composable
 private fun RivalCounterButton(symbol: String, label: String, enabled: Boolean, onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    OutlinedIconButton(
-        onClick = onClick, enabled = enabled,
-        modifier = Modifier.size(28.dp).semantics { contentDescription = label },
-        border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.17f)),
-        colors = IconButtonDefaults.outlinedIconButtonColors(containerColor = colors.surface),
-    ) {
-        Text(symbol, style = MaterialTheme.typography.titleMedium)
-    }
+    Box(
+        Modifier.size(28.dp).semantics { contentDescription = label }.clip(CircleShape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Text(symbol, color = MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 1f else 0.3f), fontSize = 20.sp) }
 }
 
 @Composable
-private fun LogbookNewPlayer(teamId: String, enabled: Boolean, onAdd: (String, String, () -> Unit) -> Unit) {
+private fun LogbookNewPlayer(
+    teamId: String, enabled: Boolean, canSort: Boolean, onSort: () -> Unit,
+    onAdd: (String, String, () -> Unit) -> Unit,
+) {
     var name by rememberSaveable(teamId) { mutableStateOf("") }
     var position by rememberSaveable(teamId) { mutableStateOf(positions.last()) }
     fun abbreviation(value: String) = when (value) {
@@ -849,8 +666,11 @@ private fun LogbookNewPlayer(teamId: String, enabled: Boolean, onAdd: (String, S
         else -> "DEL"
     }
     val colors = MaterialTheme.colorScheme
-    val border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.17f))
+    val border = BorderStroke(1.dp, colors.outline)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        OutlinedIconButton(onClick = onSort, enabled = canSort, modifier = Modifier.size(38.dp), border = border) {
+            Icon(painterResource(Res.drawable.logbook_sort), "Ordenar jugadores", Modifier.size(20.dp), tint = colors.primary.copy(alpha = if (canSort) 1f else 0.35f))
+        }
         Surface(
             Modifier.weight(1f), shape = CircleShape,
             color = colors.surface, contentColor = colors.primary, border = border,
@@ -880,64 +700,19 @@ private fun LogbookNewPlayer(teamId: String, enabled: Boolean, onAdd: (String, S
         }
         OutlinedIconButton(
             onClick = { onAdd(name.trim(), position) { name = "" } },
-            enabled = enabled && name.isNotBlank(), modifier = Modifier.size(40.dp),
+            enabled = enabled && name.isNotBlank(), modifier = Modifier.size(38.dp),
             border = border,
             colors = IconButtonDefaults.outlinedIconButtonColors(
                 containerColor = colors.surface,
                 disabledContainerColor = colors.surface,
             ),
-        ) { Text("+", Modifier.semantics { contentDescription = "Añadir jugador" }) }
+        ) {
+            Canvas(Modifier.size(20.dp).semantics { contentDescription = "Añadir jugador" }) {
+                drawLine(colors.primary.copy(alpha = if (enabled && name.isNotBlank()) 1f else 0.35f), Offset(size.width / 2, 0f), Offset(size.width / 2, size.height), 2.dp.toPx(), StrokeCap.Round)
+                drawLine(colors.primary.copy(alpha = if (enabled && name.isNotBlank()) 1f else 0.35f), Offset(0f, size.height / 2), Offset(size.width, size.height / 2), 2.dp.toPx(), StrokeCap.Round)
+            }
+        }
     }
-}
-
-@Composable
-private fun LogbookNameField(
-    value: String, limit: Int, label: String, enabled: Boolean, modifier: Modifier = Modifier,
-    onChange: (String) -> Unit,
-) {
-    val colors = MaterialTheme.colorScheme
-    OutlinedTextField(
-        value, { if (it.length <= limit) onChange(it) }, modifier.fillMaxWidth(),
-        enabled = enabled, singleLine = true, shape = RoundedCornerShape(8.dp),
-        placeholder = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = colors.primary, unfocusedTextColor = colors.primary,
-            focusedContainerColor = colors.surface, unfocusedContainerColor = colors.primary.copy(alpha = 0.06f),
-            unfocusedBorderColor = colors.primary.copy(alpha = 0.16f),
-            focusedPlaceholderColor = colors.primary.copy(alpha = 0.75f),
-            unfocusedPlaceholderColor = colors.primary.copy(alpha = 0.75f),
-        ),
-    )
-}
-
-@Composable
-private fun LogbookNewTeamDialog(
-    busy: Boolean,
-    error: String?,
-    onDismiss: () -> Unit,
-    onSave: (String, String, String) -> Unit,
-) {
-    var name by remember { mutableStateOf("") }
-    var game by remember { mutableStateOf(games.first()) }
-    var formation by remember { mutableStateOf(formations.first()) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Nuevo equipo") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                LogbookNameField(name, 30, "Nombre", !busy) { name = it }
-                LogbookSelect(game, games, { it }, !busy, Modifier.fillMaxWidth()) { game = it }
-                LogbookSelect(formation, formations, { it }, !busy, Modifier.fillMaxWidth()) { formation = it }
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            }
-        },
-        confirmButton = {
-            Button(onClick = { onSave(name.trim(), game, formation) }, enabled = !busy && name.isNotBlank()) {
-                Text(if (busy) "Guardando…" else "Guardar")
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text("Cancelar") } },
-    )
 }
 
 @Composable
@@ -972,11 +747,11 @@ internal fun <T> LogbookSelect(
         } else {
             OutlinedButton(
                 onClick = { open = true }, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = if (compact) 40.dp else 56.dp),
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(12.dp),
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.16f)),
+                border = BorderStroke(1.dp, colors.outline),
                 colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = colors.primary.copy(alpha = 0.06f), contentColor = colors.primary,
+                    containerColor = colors.surfaceVariant, contentColor = colors.primary,
                 ),
             ) {
                 Text(selected, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1015,9 +790,9 @@ internal fun LogbookCard(
         Modifier.fillMaxWidth(), shape = shape,
         color = background,
         contentColor = if (highlight) colors.onTertiary else colors.primary,
-        border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.15f)),
-        shadowElevation = if (tinted) 0.dp else 1.dp,
+        border = BorderStroke(1.dp, colors.outline),
+        shadowElevation = 0.dp,
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
     }
 }

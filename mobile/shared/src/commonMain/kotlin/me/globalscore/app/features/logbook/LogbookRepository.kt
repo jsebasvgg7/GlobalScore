@@ -23,10 +23,11 @@ internal class LogbookTeam(private val row: JsonObject) {
     val name = row.text("name").orEmpty()
     val game = row.text("game").orEmpty()
     val formation = row.text("formation").orEmpty()
-    val players = (row["libreta_players"] as? JsonArray).orEmpty()
-        .filterIsInstance<JsonObject>()
-        .sortedWith(compareBy<JsonObject> { it.count("sort_order") }.thenBy { it.text("created_at") }.thenBy { it.text("id") })
-        .map(::LogbookPlayer)
+    val playerOrder = logbookPlayerOrder(row.text("player_order_mode"))
+    val players = orderedLogbookPlayers(
+        (row["libreta_players"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().map(::LogbookPlayer),
+        playerOrder,
+    )
     fun count(counter: LogbookCounter) = row.count(counter.column)
     val played = count(LogbookCounter.Wins).toLong() + count(LogbookCounter.Draws) + count(LogbookCounter.Losses)
     val goalsFor = players.sumOf { it.count(LogbookCounter.Goals).toLong() } + count(LogbookCounter.OwnGoals) + row.count("archived")
@@ -53,6 +54,8 @@ internal class LogbookPlayer(private val row: JsonObject) {
     val id = requireNotNull(row.text("id"))
     val name = row.text("name").orEmpty()
     val position = row.text("pos").orEmpty()
+    val sortOrder = row.count("sort_order")
+    val createdAt = row.text("created_at").orEmpty()
     fun count(counter: LogbookCounter) = row.count(counter.column)
 }
 
@@ -62,7 +65,7 @@ internal class LogbookRepository(private val client: SupabaseClient, private val
         var start = 0L
         do {
             val page = client.from("libreta_teams").select(
-                Columns.raw("id,name,game,formation,gan,emp,per,gc,rival,archived,libreta_players(id,name,pos,g,a,mvp,sort_order,created_at)"),
+                Columns.raw("*,libreta_players(id,name,pos,g,a,mvp,sort_order,created_at)"),
             ) {
                 filter { eq("user_id", userId) }
                 order("created_at", Order.DESCENDING)
@@ -82,7 +85,10 @@ internal class LogbookRepository(private val client: SupabaseClient, private val
         }
         val table = client.from("libreta_teams")
         if (id == null) {
-            val newTeam = JsonObject(details + buildJsonObject { put("user_id", userId) })
+            val newTeam = JsonObject(details + buildJsonObject {
+                put("user_id", userId)
+                put("player_order_mode", "goals")
+            })
             return requireNotNull(table.insert(newTeam) { select(Columns.list("id")) }
                 .decodeList<JsonObject>().single().text("id"))
         }

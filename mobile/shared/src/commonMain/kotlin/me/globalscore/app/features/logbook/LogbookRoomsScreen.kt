@@ -3,8 +3,12 @@ package me.globalscore.app.features.logbook
 import me.globalscore.app.ui.EmptyContent
 
 import me.globalscore.app.ui.RefreshNotice
+import me.globalscore.app.ui.RefreshNoticeHost
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -17,11 +21,25 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import io.github.jan.supabase.SupabaseClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.JsonObject
-import me.globalscore.app.features.profile.AccountProgressHeader
 import me.globalscore.app.features.profile.text
 import me.globalscore.app.ui.SkeletonBlock
 
@@ -32,21 +50,26 @@ internal fun LogbookRoomsScreen(
     teams: List<LogbookTeam>,
     bottomPadding: Dp,
     openFavorite: Boolean = false,
+    initialRoomId: String? = null,
+    selectedTeam: LogbookTeam?, avatar: String?, banner: String?, teamActionsEnabled: Boolean,
+    onAddTeam: () -> Unit, onSwitchTeam: () -> Unit, onEditTeam: () -> Unit, onDeleteTeam: () -> Unit,
+    onSection: (LogbookSection) -> Unit,
+    onRoomsChanged: () -> Unit = {},
     onBack: () -> Unit,
 ) {
-    val repository = remember(database) { LogbookRoomRepository(database) }
+    val repository = remember(database, userId) { LogbookRoomRepository(database) }
     val scope = rememberCoroutineScope()
     val colors = MaterialTheme.colorScheme
-    var roomId by rememberSaveable(userId) { mutableStateOf<String?>(null) }
+    var roomId by rememberSaveable(userId, initialRoomId) { mutableStateOf(initialRoomId) }
     var rooms by remember(repository) { mutableStateOf<List<JsonObject>?>(null) }
     var room by remember(repository) { mutableStateOf<LogbookRoom?>(null) }
     var busy by remember(repository) { mutableStateOf(false) }
     var error by remember(repository) { mutableStateOf<String?>(null) }
-    var confirmation by remember { mutableStateOf<String?>(null) }
-    var fromZero by rememberSaveable { mutableStateOf(false) }
-    var createTeamId by rememberSaveable { mutableStateOf<String?>(null) }
-    var joinTeamId by rememberSaveable { mutableStateOf<String?>(null) }
-    var code by rememberSaveable { mutableStateOf("") }
+    var confirmation by remember(userId, roomId) { mutableStateOf<LogbookRoomAction?>(null) }
+    var fromZero by rememberSaveable(userId) { mutableStateOf(false) }
+    var createTeamId by rememberSaveable(userId) { mutableStateOf<String?>(null) }
+    var joinTeamId by rememberSaveable(userId) { mutableStateOf<String?>(null) }
+    var code by rememberSaveable(userId) { mutableStateOf("") }
 
     fun request(action: suspend () -> Unit) {
         if (busy) return
@@ -59,13 +82,16 @@ internal fun LogbookRoomsScreen(
                 throw cancelled
             } catch (failure: Exception) {
                 error = roomError(failure)
+                onRoomsChanged()
             } finally {
                 busy = false
             }
         }
     }
 
-    var favoritePending by rememberSaveable { mutableStateOf(openFavorite) }
+    var favoritePending by rememberSaveable(userId, initialRoomId, openFavorite) {
+        mutableStateOf(openFavorite && initialRoomId == null)
+    }
 
     fun refresh() = request {
         val id = roomId
@@ -75,7 +101,7 @@ internal fun LogbookRoomsScreen(
             val list = repository.list()
             rooms = list
             if (favoritePending) {
-                val favorite = list.firstOrNull { it.text("pinned") == "true" }?.text("id")
+                val favorite = logbookPinnedRoom(list)?.id
                 if (favorite != null) {
                     room = repository.get(favorite)
                     roomId = favorite
@@ -85,6 +111,7 @@ internal fun LogbookRoomsScreen(
                 favoritePending = false
             }
         }
+        onRoomsChanged()
     }
 
     fun openRoom(id: String) {
@@ -93,159 +120,193 @@ internal fun LogbookRoomsScreen(
         favoritePending = false
     }
 
-    LaunchedEffect(repository, roomId) {
-        if (roomId == null || room == null) refresh()
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    LaunchedEffect(repository, roomId, lifecycleState) {
+        if (lifecycleState.isAtLeast(Lifecycle.State.RESUMED)) {
+            snapshotFlow { busy }.first { !it }
+            refresh()
+        }
     }
 
     if (error != null) RefreshNotice(error.orEmpty(), busy, ::refresh)
-    Column(Modifier.fillMaxSize()) {
-        AccountProgressHeader(if (roomId == null) "Salas 1 vs 1" else "Sala 1 vs 1") {
-            if (!busy) {
-                if (roomId == null) onBack()
-                else {
-                    room = null
-                    roomId = null
-                }
-            }
+    var roomSection by rememberSaveable(userId, roomId) { mutableStateOf(LogbookRoomSection.Data) }
+    val current = room
+    val own = current?.let { logbookRoomMember(it, userId, LogbookRoomSide.Mine) }
+    val rival = current?.let { logbookRoomMember(it, userId, LogbookRoomSide.Rival) }
+    val headerTeam = if (roomId != null) own?.team ?: selectedTeam else selectedTeam
+    val comparison = current?.status in listOf("active", "finished") && current?.members?.size == 2
+    val favorite = rooms?.let(::logbookPinnedRoom)
+    val currentPinned = current?.pinned == true && logbookRoomIsOngoing(current.status)
+    val favoriteId = if (currentPinned) roomId else favorite?.id
+    val clipboard = LocalClipboardManager.current
+    var copied by remember(current?.code) { mutableStateOf(false) }
+    LaunchedEffect(copied, current?.code) { if (copied) { delay(1800); copied = false } }
+    fun goBack() {
+        if (!busy) {
+            if (roomId == null) onBack()
+            else { room = null; roomId = null; favoritePending = false }
         }
-        LazyColumn(
-            Modifier.weight(1f),
-            contentPadding = PaddingValues(top = 12.dp, bottom = bottomPadding),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            if (error != null) {
-                item {
-                    if (room == null) EmptyContent("No hay salas disponibles")
-                }
-            }
-            if (roomId == null) {
-                val createOptions = teams.filter { !fromZero || it.empty }
-                val createTeam = createOptions.firstOrNull { it.id == createTeamId }
-                val joinTeam = teams.firstOrNull { it.id == joinTeamId }
-                item {
-                    LogbookCard {
-                        RoomHeading("Crear sala")
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            FilterChip(!fromZero, { fromZero = false }, { Text("Historial") }, modifier = Modifier.weight(1f), enabled = !busy)
-                            FilterChip(fromZero, { fromZero = true }, { Text("Desde 0") }, modifier = Modifier.weight(1f), enabled = !busy)
+    }
+    BoxWithConstraints(Modifier.fillMaxSize().background(colors.background)) {
+        val waitingHeight = (maxHeight - bottomPadding - 480.dp - if (favoriteId != null) 32.dp else 0.dp).coerceAtLeast(240.dp)
+        Column(Modifier.fillMaxSize()) {
+            RefreshNoticeHost()
+            LazyColumn(
+                Modifier.weight(1f), contentPadding = PaddingValues(bottom = bottomPadding),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+            ) {
+                item(key = "room-header") {
+                    LogbookHeader(headerTeam, avatar, banner, room = comparison, enabled = !busy && teamActionsEnabled, onBack = ::goBack, onAdd = onAddTeam, backEnabled = !busy) {
+                        if (roomId == null) {
+                            LogbookAction(LogbookSymbol.Delete, "Eliminar equipo", !busy && teamActionsEnabled && selectedTeam != null, onClick = onDeleteTeam)
+                            LogbookAction(LogbookSymbol.Switch, "Cambiar equipo", !busy && teamActionsEnabled && teams.isNotEmpty(), onClick = onSwitchTeam)
+                            LogbookAction(LogbookSymbol.Edit, "Editar equipo", !busy && teamActionsEnabled && selectedTeam != null, onClick = onEditTeam)
+                        } else {
+                            LogbookAction(LogbookSymbol.Delete, "Cancelar sala", !busy && current?.let { logbookRoomAllows(it.status, LogbookRoomAction.Cancel) } == true) { confirmation = LogbookRoomAction.Cancel }
+                            LogbookAction(LogbookSymbol.Finish, "Finalizar sala", !busy && current?.let { logbookRoomAllows(it.status, LogbookRoomAction.Finish) } == true) { confirmation = LogbookRoomAction.Finish }
                         }
-                        Text("Tu equipo", style = MaterialTheme.typography.labelMedium)
-                        LogbookSelect(
-                            createTeam?.name ?: "Elige un equipo", createOptions, { it.name },
-                            !busy && createOptions.isNotEmpty(), Modifier.fillMaxWidth(),
-                        ) { createTeamId = it.id }
-                        if (createOptions.isEmpty()) {
-                            EmptyContent(if (fromZero) "No hay equipos sin estadísticas disponibles" else "No hay equipos disponibles")
-                        }
-                        Button(
-                            onClick = {
-                                if (createTeam != null) request { openRoom(repository.create(createTeam.id, fromZero)) }
-                            },
-                            enabled = !busy && createTeam != null, modifier = Modifier.fillMaxWidth(),
-                        ) { Text("Crear sala") }
                     }
                 }
-                item {
-                    LogbookCard {
-                        RoomHeading("Unirme con código")
-                        OutlinedTextField(
-                            code, { code = it.uppercase().filter { char -> char in 'A'..'Z' || char in '0'..'9' }.take(6) },
-                            modifier = Modifier.fillMaxWidth(), label = { Text("Código") },
-                            placeholder = { Text("XXXXXX") }, singleLine = true, enabled = !busy,
-                        )
-                        Text("Tu equipo", style = MaterialTheme.typography.labelMedium)
-                        LogbookSelect(
-                            joinTeam?.name ?: "Elige un equipo", teams, { it.name },
-                            !busy && teams.isNotEmpty(), Modifier.fillMaxWidth(),
-                        ) { joinTeamId = it.id }
-                        Button(
-                            onClick = { if (joinTeam != null) request { openRoom(repository.join(code, joinTeam.id)) } },
-                            enabled = !busy && code.length == 6 && joinTeam != null, modifier = Modifier.fillMaxWidth(),
-                        ) { Text("Unirme") }
+                item(key = "room-tabs") {
+                    Column(Modifier.padding(horizontal = 20.dp)) {
+                        if (comparison) {
+                            LogbookRoomLink("${headerTeam?.name ?: "Mi equipo"} vs ${rival?.name ?: "Rival"}", !busy) { room = null; roomId = null }
+                            Spacer(Modifier.height(12.dp))
+                            LogbookTabs(
+                                listOf(LogbookRoomSection.Data to "Datos", LogbookRoomSection.Goals to "Goles", LogbookRoomSection.Stats to "Stats"),
+                                roomSection, !busy,
+                            ) { roomSection = it }
+                        } else {
+                            Spacer(Modifier.height(4.dp))
+                            favoriteId?.let { id ->
+                                val label = if (currentPinned) "${headerTeam?.name ?: "Mi equipo"} vs ${rival?.name ?: "Esperando rival"}"
+                                    else "${favorite?.teamName ?: "Mi equipo"} vs ${favorite?.rivalName ?: "Esperando rival"}"
+                                LogbookRoomLink(label, !busy) { if (roomId != id) openRoom(id) }
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            LogbookTabs(
+                                listOf(LogbookSection.Record to "Récord", LogbookSection.Players to "Plantilla", LogbookSection.Rooms to "Salas"),
+                                LogbookSection.Rooms, !busy && teamActionsEnabled,
+                            ) { if (it != LogbookSection.Rooms) onSection(it) }
+                        }
                     }
                 }
-                val listed = rooms
-                if (listed == null && error == null) {
-                    items(2) { SkeletonBlock(Modifier.fillMaxWidth().height(72.dp)) }
-                } else if (listed != null) {
-                    val (ongoing, ended) = listed.partition { it.text("status") in listOf("waiting", "active") }
-                    listOf("En curso" to ongoing, "Historial" to ended).forEach { (title, entries) ->
-                        item {
+                if (roomId == null) {
+                    item {
+                        Text("Salas 1 vs 1", Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 16.dp), textAlign = TextAlign.Center, color = colors.primary.copy(alpha = 0.65f), fontWeight = FontWeight.Bold)
+                    }
+                    val createOptions = teams.filter { !fromZero || it.empty }
+                    val createTeam = createOptions.firstOrNull { it.id == createTeamId }
+                    val joinTeam = teams.firstOrNull { it.id == joinTeamId }
+                    item {
+                        Box(Modifier.padding(horizontal = 24.dp)) {
                             LogbookCard {
-                                RoomHeading(title)
-                                if (entries.isEmpty()) {
-                                    EmptyContent(if (title == "En curso") "No hay salas en curso disponibles" else "No hay salas terminadas disponibles")
-                                }
-                                entries.forEach { entry ->
-                                    val id = entry.text("id")
-                                    if (id != null) RoomListEntry(entry, enabled = !busy) { openRoom(id) }
-                                }
+                                RoomHeading("Crear sala")
+                                LogbookTabs(listOf(false to "Historial", true to "Desde 0"), fromZero, !busy) { fromZero = it }
+                                Text("Tu equipo", color = colors.primary.copy(alpha = 0.65f), fontWeight = FontWeight.Bold)
+                                LogbookSelect(createTeam?.name ?: "Elige un equipo", createOptions, { it.name }, !busy && createOptions.isNotEmpty(), compact = true) { createTeamId = it.id }
+                                if (createOptions.isEmpty()) Text(if (fromZero) "Necesitas un equipo sin estadísticas" else "Crea un equipo con el + de tu foto", color = colors.primary.copy(alpha = 0.65f), style = MaterialTheme.typography.bodySmall)
+                                Button(
+                                    onClick = { if (createTeam != null) request { openRoom(repository.create(createTeam.id, fromZero)); onRoomsChanged() } },
+                                    enabled = !busy && createTeam != null, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp), shape = RoundedCornerShape(12.dp),
+                                ) { Text("Crear sala") }
                             }
                         }
-                    }
-                }
-            } else {
-                val current = room
-                val id = roomId
-                if (current == null && error == null) {
-                    items(3) { SkeletonBlock(Modifier.fillMaxWidth().height(80.dp)) }
-                }
-                if (current != null && id != null) {
-                    val ongoing = current.status == "waiting" || current.status == "active"
-                    if (ongoing) {
-                        item {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                OutlinedButton(onClick = {
-                                    request {
-                                        repository.pin(id, !current.pinned)
-                                        room = repository.get(id)
-                                    }
-                                }, enabled = !busy) { Text(if (current.pinned) "★ Desfijar" else "☆ Fijar") }
-                                Spacer(Modifier.width(8.dp))
-                                Button(onClick = ::refresh, enabled = !busy) { Text("Actualizar") }
-                            }
-                        }
+                        Spacer(Modifier.height(16.dp))
                     }
                     item {
-                        LogbookCard(highlight = true) {
-                            RoomHeading(if (current.status == "waiting") "Esperando rival" else "Tabla de posiciones")
-                            SelectionContainer { Text("Código: ${current.code}", fontWeight = FontWeight.Bold) }
-                            Text(if (current.fromZero) "Desde 0" else "Historial", style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                    if (current.status == "waiting") {
-                        item { LogbookCard { Text("Comparte el código para que tu rival pueda unirse.") } }
-                    }
-                    if (current.status == "cancelled") {
-                        item { LogbookCard { Text("La sala fue cancelada.") } }
-                    }
-                    if (current.status == "finished") {
-                        item {
+                        Box(Modifier.padding(horizontal = 24.dp)) {
                             LogbookCard {
-                                RoomHeading(when (current.winner) {
-                                    null -> "Empate"
-                                    userId -> "Ganaste la sala"
-                                    else -> "Ganó tu rival"
-                                })
+                                RoomHeading("Unirme con código")
+                                Text("Código", color = colors.primary.copy(alpha = 0.65f), fontWeight = FontWeight.Bold)
+                                OutlinedTextField(
+                                    code, { code = it.uppercase().filter { char -> char in 'A'..'Z' || char in '0'..'9' }.take(6) },
+                                    modifier = Modifier.fillMaxWidth(), placeholder = { Text("X X X X X X", Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
+                                    singleLine = true, enabled = !busy, shape = RoundedCornerShape(14.dp),
+                                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.primary, textAlign = TextAlign.Center, letterSpacing = 5.sp),
+                                    colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = colors.surfaceVariant, focusedContainerColor = colors.surfaceVariant, unfocusedBorderColor = colors.outline),
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                    keyboardActions = KeyboardActions(onDone = { if (joinTeam != null && code.length == 6 && !busy) request { openRoom(repository.join(code, joinTeam.id)); onRoomsChanged() } }),
+                                )
+                                Text("Tu equipo", color = colors.primary.copy(alpha = 0.65f), fontWeight = FontWeight.Bold)
+                                LogbookSelect(joinTeam?.name ?: "Elige un equipo", teams, { it.name }, !busy && teams.isNotEmpty(), compact = true) { joinTeamId = it.id }
+                                Button(
+                                    onClick = { if (joinTeam != null) request { openRoom(repository.join(code, joinTeam.id)); onRoomsChanged() } },
+                                    enabled = !busy && code.length == 6 && joinTeam != null, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp), shape = RoundedCornerShape(12.dp),
+                                ) { Text("Unirme") }
+                            }
+                        }
+                        Spacer(Modifier.height(16.dp))
+                    }
+                    val listed = rooms
+                    if (listed == null && error == null) {
+                        items(2) { SkeletonBlock(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp).height(80.dp)) }
+                    } else if (listed != null) {
+                        val (ongoing, ended) = listed.partition { logbookRoomIsOngoing(it.text("status").orEmpty()) }
+                        listOf("En curso" to ongoing, "Historial" to ended).forEach { (title, entries) ->
+                            item {
+                                Box(Modifier.padding(horizontal = 24.dp)) {
+                                    LogbookCard {
+                                        RoomHeading(title)
+                                        if (entries.isEmpty()) Text(if (title == "En curso") "No hay salas en curso" else "Todavía no hay salas terminadas", color = colors.primary.copy(alpha = 0.65f), style = MaterialTheme.typography.bodySmall)
+                                        entries.forEach { entry ->
+                                            entry.text("id")?.let { id ->
+                                                RoomListEntry(entry, userId, !busy, onOpen = { openRoom(id) }, onPin = {
+                                                    request { repository.pin(id, entry.text("pinned") != "true"); onRoomsChanged(); rooms = repository.list() }
+                                                })
+                                            }
+                                        }
+                                    }
+                                }
+                                Spacer(Modifier.height(16.dp))
                             }
                         }
                     }
-                    if (current.members.size == 2 && current.members.all { it.team != null }) {
-                        item { RoomComparison(current) }
-                    }
-                    if (ongoing) {
-                        item {
-                            if (current.status == "active") {
-                                Button(
-                                    onClick = { confirmation = "Finalizar" }, enabled = !busy,
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) { Text("Finalizar sala") }
+                } else {
+                    if (current == null && error == null) items(3) { SkeletonBlock(Modifier.fillMaxWidth().padding(20.dp).height(80.dp)) }
+                    if (current == null && error != null) item { EmptyContent("No se pudo cargar la sala") }
+                    if (current != null) {
+                        when (current.status) {
+                            "waiting" -> {
+                                item {
+                                    Box(Modifier.fillMaxWidth().heightIn(min = waitingHeight), contentAlignment = Alignment.Center) {
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            Text("Código de la sala", color = colors.primary.copy(alpha = 0.65f), fontWeight = FontWeight.Bold)
+                                            Surface(Modifier.width(210.dp), shape = RoundedCornerShape(16.dp), color = colors.surfaceVariant, border = BorderStroke(1.dp, colors.outline)) {
+                                                SelectionContainer { Text(current.code, Modifier.padding(vertical = 16.dp), textAlign = TextAlign.Center, color = colors.primary, fontSize = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = 5.sp) }
+                                            }
+                                            Button(onClick = {
+                                                try { clipboard.setText(AnnotatedString(current.code)); copied = true } catch (_: Exception) { error = "No se pudo copiar el código." }
+                                            }, shape = RoundedCornerShape(12.dp)) {
+                                                LogbookGlyph(LogbookSymbol.Copy, Modifier.size(16.dp), colors.onPrimary)
+                                                Spacer(Modifier.width(8.dp))
+                                                Text(if (copied) "Copiado" else "Copiar código")
+                                            }
+                                            Text(if (current.fromZero) "Modo Desde 0" else "Modo Historial", color = colors.primary.copy(alpha = 0.65f), style = MaterialTheme.typography.bodySmall)
+                                            Text("Esperando rival…", color = colors.primary.copy(alpha = 0.65f), fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                    OutlinedButton(
+                                        onClick = { confirmation = LogbookRoomAction.Cancel }, enabled = !busy,
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 40.dp).heightIn(min = 44.dp), shape = RoundedCornerShape(12.dp),
+                                        border = BorderStroke(1.dp, colors.error), colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.error),
+                                    ) { Text("Cancelar sala") }
+                                    Spacer(Modifier.height(20.dp))
+                                }
                             }
-                            OutlinedButton(
-                                onClick = { confirmation = "Cancelar" }, enabled = !busy,
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.error),
-                            ) { Text("Cancelar sala") }
+                            "active", "finished" -> {
+                                item {
+                                    Box(Modifier.padding(horizontal = 20.dp)) { LogbookRoomCard(current, userId, roomSection) }
+                                    if (current.status == "finished") {
+                                        val complete = current.members.size == 2 && current.members.all { current.finalPoints(it.id) != null }
+                                        Text(
+                                            if (!complete) "Resultado pendiente de actualizar" else when (current.winner) { null -> "Empate"; userId -> "Ganaste la sala"; else -> "Ganó tu rival" },
+                                            Modifier.fillMaxWidth().padding(bottom = 20.dp), color = colors.primary, textAlign = TextAlign.Center, fontWeight = FontWeight.Bold,
+                                        )
+                                    }
+                                }
+                            }
+                            else -> item { Text("La sala fue cancelada.", Modifier.fillMaxWidth().padding(24.dp), color = colors.primary, textAlign = TextAlign.Center) }
                         }
                     }
                 }
@@ -254,22 +315,24 @@ internal fun LogbookRoomsScreen(
     }
     confirmation?.let { action ->
         val id = roomId
-        val finish = action == "Finalizar"
+        val finish = action == LogbookRoomAction.Finish
+        val title = if (finish) "Finalizar" else "Cancelar"
         AlertDialog(
             onDismissRequest = { confirmation = null },
-            title = { Text("$action sala") },
+            title = { Text("$title sala") },
             text = { Text(if (finish) "Se guardará la tabla actual como resultado final." else "La sala dejará de estar disponible.") },
             confirmButton = {
                 TextButton(
-                    enabled = id != null && !busy,
+                    enabled = id != null && !busy && room?.let { logbookRoomAllows(it.status, action) } == true,
                     onClick = {
                         confirmation = null
-                        if (id != null) request {
+                        if (id != null && room?.let { logbookRoomAllows(it.status, action) } == true) request {
                             if (finish) repository.finish(id) else repository.cancel(id)
+                            onRoomsChanged()
                             room = repository.get(id)
                         }
                     },
-                ) { Text(action) }
+                ) { Text(title) }
             },
             dismissButton = { TextButton(onClick = { confirmation = null }) { Text("Volver") } },
         )
@@ -277,89 +340,42 @@ internal fun LogbookRoomsScreen(
 }
 
 @Composable
-private fun RoomListEntry(row: JsonObject, enabled: Boolean, onClick: () -> Unit) {
+private fun RoomListEntry(row: JsonObject, userId: String, enabled: Boolean, onOpen: () -> Unit, onPin: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val ongoing = logbookRoomIsOngoing(row.text("status").orEmpty())
+    val mode = if (row.text("from_zero") == "true") "Desde 0" else "Historial"
+    val mine = row.text("my_points")
+    val theirs = row.text("rival_points")
     val status = when (row.text("status")) {
-        "waiting" -> "Esperando rival"
+        "waiting" -> "Esperando"
         "active" -> "En juego"
-        "finished" -> "Terminada"
-        else -> "Cancelada"
-    }
-    val scores = row.text("my_points")?.let { mine -> row.text("rival_points")?.let { "$mine – $it" } }
-    Surface(
-        onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.small, color = colors.primary.copy(alpha = 0.07f),
-        contentColor = colors.primary, border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.16f)),
-    ) {
-        Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Column(Modifier.weight(1f)) {
-                Text(row.text("my_team_name") ?: "Equipo", fontWeight = FontWeight.Bold)
-                row.text("rival_name")?.let { Text("vs $it", style = MaterialTheme.typography.bodySmall) }
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(if (row.text("pinned") == "true") "★ $status" else status, style = MaterialTheme.typography.labelMedium)
-                Text(scores ?: row.text("code").orEmpty(), style = MaterialTheme.typography.bodySmall)
-            }
+        "cancelled" -> "Cancelada"
+        else -> if (mine == null || theirs == null) "Finalizada" else when (row.text("winner_user_id")) {
+            userId -> "Ganaste $mine - $theirs"
+            null -> "Empate $mine - $theirs"
+            else -> "Perdiste $mine - $theirs"
         }
     }
-}
-
-private class RoomStats(val member: RoomMember) {
-    val team = requireNotNull(member.team)
-    val wins = team.count(LogbookCounter.Wins)
-    val draws = team.count(LogbookCounter.Draws)
-    val losses = team.count(LogbookCounter.Losses)
-    val against = team.count(LogbookCounter.Conceded)
-    val winRate = if (team.played > 0) (wins * 100L + team.played / 2) / team.played else 0L
-    fun best(by: LogbookCounter, tie: LogbookCounter) = team.players.sortedWith(
-        compareByDescending<LogbookPlayer> { it.count(by) }.thenByDescending { it.count(tie) }.thenBy { it.name },
-    ).firstOrNull()
-    val scorer = best(LogbookCounter.Goals, LogbookCounter.Assists)
-    val assister = best(LogbookCounter.Assists, LogbookCounter.Goals)
-    val mvp = best(LogbookCounter.Mvp, LogbookCounter.Goals)
-
-    fun comparison() = listOf(
-        wins.toLong(), -losses.toLong(), winRate, team.goalsFor, -against.toLong(), team.difference,
-        (scorer?.count(LogbookCounter.Goals) ?: 0).toLong(),
-        (assister?.count(LogbookCounter.Assists) ?: 0).toLong(),
-        (mvp?.count(LogbookCounter.Mvp) ?: 0).toLong(),
-    )
-}
-
-@Composable
-private fun RoomComparison(room: LogbookRoom) {
-    val entries = remember(room) {
-        val sides = room.members.map(::RoomStats)
-        val values = sides[0].comparison().zip(sides[1].comparison())
-        sides.mapIndexed { index, side ->
-            val calculated = if (index == 0) values.count { it.first > it.second } else values.count { it.second > it.first }
-            side to (room.finalPoints(side.member.id) ?: calculated)
-        }.sortedByDescending { it.second }
-    }
-    LogbookCard {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            entries.forEachIndexed { index, (side, points) ->
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    RoomMetric("N.º ${index + 1}", side.team.name, side.member.name)
-                    RoomMetric("Puntos", points.toString())
-                    RoomMetric("Partidos", side.team.played.toString())
-                    RoomHeading("Datos")
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        RoomMetric("PG", side.wins.toString(), modifier = Modifier.weight(1f))
-                        RoomMetric("PP", side.losses.toString(), modifier = Modifier.weight(1f))
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        RoomMetric("PE", side.draws.toString(), modifier = Modifier.weight(1f))
-                        RoomMetric("%V", "${side.winRate}%", modifier = Modifier.weight(1f))
-                    }
-                    RoomHeading("Goles")
-                    RoomMetric("A favor", side.team.goalsFor.toString())
-                    RoomMetric("En contra", side.against.toString())
-                    RoomMetric("Diferencia", side.team.difference.toString())
-                    RoomHeading("Stats Jug.")
-                    RoomMetric("Goleador", (side.scorer?.count(LogbookCounter.Goals) ?: 0).toString(), side.scorer?.name)
-                    RoomMetric("Asistidor", (side.assister?.count(LogbookCounter.Assists) ?: 0).toString(), side.assister?.name)
-                    RoomMetric("MVP", (side.mvp?.count(LogbookCounter.Mvp) ?: 0).toString(), side.mvp?.name)
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = colors.surfaceVariant, border = BorderStroke(1.dp, colors.outline)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.weight(1f).clickable(enabled = enabled, role = Role.Button, onClick = onOpen).padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(row.text("my_team_name") ?: "Mi equipo", color = colors.primary, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("vs ${row.text("rival_name") ?: "Esperando rival"}", color = colors.primary.copy(alpha = 0.65f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(status, color = colors.primary, style = MaterialTheme.typography.bodySmall)
+                    Text(mode, color = colors.primary.copy(alpha = 0.65f), style = MaterialTheme.typography.bodySmall)
+                    Text(row.text("code").orEmpty(), color = colors.primary.copy(alpha = 0.65f), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            if (ongoing) {
+                Box(Modifier.width(1.dp).height(48.dp).background(colors.outline))
+                IconButton(onClick = onPin, enabled = enabled, modifier = Modifier.size(44.dp).semantics { contentDescription = if (row.text("pinned") == "true") "Desfijar sala" else "Fijar sala" }) {
+                    LogbookStar(row.text("pinned") == "true", Modifier.size(20.dp))
                 }
             }
         }
@@ -368,22 +384,7 @@ private fun RoomComparison(room: LogbookRoom) {
 
 @Composable
 private fun RoomHeading(text: String) {
-    Text(text.replaceFirstChar { it.lowercaseChar() }, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-}
-
-@Composable
-private fun RoomMetric(label: String, value: String, name: String? = null, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small,
-        color = colors.primary.copy(alpha = 0.09f), contentColor = colors.primary,
-    ) {
-        Column(Modifier.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(label, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
-            Text(value, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            if (name != null) Text(name, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
-        }
-    }
+    Text(text, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
 }
 
 private fun roomError(failure: Exception): String {

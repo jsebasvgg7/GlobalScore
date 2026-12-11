@@ -65,7 +65,6 @@ import me.globalscore.app.core.supabase.SUPABASE_PUBLIC_KEY
 import me.globalscore.app.features.home.HomeScreen
 import me.globalscore.app.features.home.TrophyLoading
 import kotlin.time.TimeSource
-import me.globalscore.app.features.profile.LegalLinks
 import me.globalscore.app.features.profile.LegalVersion
 import me.globalscore.app.core.supabase.SUPABASE_URL
 
@@ -154,36 +153,26 @@ internal fun AuthScreen(
             (user.userMetadata?.get("terms_version") as? JsonPrimitive)?.contentOrNull != LegalVersion
         ) {
             var accepted by remember(user.id) { mutableStateOf(false) }
-            AlertDialog(
-                onDismissRequest = {},
-                title = { Text("Términos y condiciones") },
-                text = {
-                    Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
-                        Text("Consulta los documentos en la web de GlobalScore antes de aceptar.")
-                        LegalLinks()
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(accepted, { accepted = it }, enabled = !busy)
-                            Text("Acepto los términos y condiciones")
-                        }
-                        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                    }
-                },
-                confirmButton = {
-                    TextButton(enabled = accepted && !busy, onClick = {
+            AuthTheme(dark) {
+                TermsAcceptanceSheet(
+                    dark = dark,
+                    accepted = accepted,
+                    busy = busy,
+                    error = error,
+                    onAcceptedChange = { accepted = it },
+                    onContinue = {
                         submit({ "No se pudo guardar la aceptación. Inténtalo de nuevo." }) {
                             client.updateUser { data { put("terms_version", LegalVersion) } }
                         }
-                    }) { Text("Confirmar") }
-                },
-                dismissButton = {
-                    TextButton(enabled = !busy, onClick = {
+                    },
+                    onSignOut = {
                         submit({ "No se pudo cerrar la sesión." }) {
                             client.signOut()
                             navigate(AuthPage.Login)
                         }
-                    }) { Text("Cerrar sesión") }
-                },
-            )
+                    },
+                )
+            }
             return
         }
         var profileReady by rememberSaveable(user?.id) { mutableStateOf(false) }

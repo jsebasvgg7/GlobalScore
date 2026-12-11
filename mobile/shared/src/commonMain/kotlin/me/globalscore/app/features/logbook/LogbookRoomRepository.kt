@@ -12,6 +12,8 @@ import me.globalscore.app.features.profile.text
 internal class LogbookRoomRepository(private val client: SupabaseClient) {
     suspend fun list(): List<JsonObject> = client.postgrest.rpc("libreta_room_list").decodeList<JsonObject>()
 
+    suspend fun pinned(): LogbookPinnedRoom? = logbookPinnedRoom(list())
+
     suspend fun get(id: String): LogbookRoom = LogbookRoom(
         client.postgrest.rpc("libreta_room_get", buildJsonObject { put("p_room_id", id) }).decodeAs<JsonObject>(),
     )
