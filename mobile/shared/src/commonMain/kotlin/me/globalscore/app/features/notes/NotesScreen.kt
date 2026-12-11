@@ -99,6 +99,15 @@ internal fun NotesScreen(
             }
         }
 
+        val back: () -> Unit = {
+            if (!busy || draft == null) {
+                if (draft == null) onBack() else {
+                    draft = null
+                    error = null
+                }
+            }
+        }
+        me.globalscore.app.NativeBackHandler(onBack = back)
         Column(modifier.fillMaxWidth()) {
             val editing = draft
             val heading = when {
@@ -106,14 +115,7 @@ internal fun NotesScreen(
                 editing.id == null -> "Nueva nota"
                 else -> "Editar nota"
             }
-            AccountProgressHeader(heading) {
-                if (!busy || editing == null) {
-                    if (editing == null) onBack() else {
-                        draft = null
-                        error = null
-                    }
-                }
-            }
+            AccountProgressHeader(heading, back)
             if (editing == null) {
                 NotesToolbar(notes.size, repository != null && !busy) { draft = Note() }
                 OutlinedTextField(

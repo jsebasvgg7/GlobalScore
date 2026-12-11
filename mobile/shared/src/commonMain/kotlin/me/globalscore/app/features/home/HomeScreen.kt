@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import androidx.compose.runtime.*
@@ -67,6 +68,8 @@ import kotlin.time.Clock
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Duration.Companion.minutes
+import me.globalscore.app.NativeBackHandler
 import me.globalscore.app.LocalPushInvitation
 import me.globalscore.app.features.logbook.LogbookScreen
 import me.globalscore.app.features.matches.Match
@@ -145,6 +148,8 @@ internal fun HomeScreen(
     }
     var loadFailed by remember(authId) { mutableStateOf(false) }
     var dashboardLoading by remember(repository, authId) { mutableStateOf(false) }
+    var resumeLoading by remember(authId) { mutableStateOf(false) }
+    var resumeRevision by remember(authId) { mutableIntStateOf(0) }
     var dashboardUpdated by remember(repository, authId) { mutableStateOf<TimeMark?>(null) }
     fun refreshDashboard(force: Boolean = false) {
         if (dashboardLoading || (!force && dashboardUpdated?.elapsedNow()?.let { it < 30.seconds } == true)) return
@@ -168,6 +173,7 @@ internal fun HomeScreen(
                 loadFailed = true
             } finally {
                 dashboardLoading = false
+                resumeLoading = false
             }
         }
     }
@@ -236,7 +242,29 @@ internal fun HomeScreen(
     var statsUpdated by remember(statsRepository, authId, statsUserId) { mutableStateOf<TimeMark?>(null) }
     var statsFailed by remember(statsRepository, authId, statsUserId) { mutableStateOf(false) }
     var statsRetry by remember(authId, statsUserId) { mutableIntStateOf(0) }
-    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val lifecycleState by lifecycleOwner.lifecycle.currentStateAsState()
+    DisposableEffect(lifecycleOwner, authId) {
+        var backgroundedAt: kotlin.time.Instant? = null
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP -> backgroundedAt = Clock.System.now()
+                Lifecycle.Event.ON_START -> {
+                    if (backgroundedAt?.let { Clock.System.now() - it >= 15.minutes } == true) {
+                        resumeLoading = true
+                        resumeRevision++
+                    }
+                    backgroundedAt = null
+                }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(resumeRevision) {
+        if (resumeRevision > 0) refreshDashboard(force = true)
+    }
     val preferenceUserId = dashboard?.userId
     var plusExpiry by remember(repository, authId) { mutableStateOf<kotlin.time.Instant?>(null) }
     var plusAccessLoaded by remember(repository, authId) { mutableStateOf(false) }
@@ -390,6 +418,15 @@ internal fun HomeScreen(
         screen = "Partidos"
     }
     val screenState = rememberSaveableStateHolder()
+    NativeBackHandler(enabled = screen != "Inicio") {
+        screen = when (screen) {
+            "Perfil" -> profileOrigin
+            "Notificaciones" -> notificationsOrigin
+            "Plus" -> plusOrigin
+            "Historial de rankings" -> "Ranking"
+            else -> "Inicio"
+        }
+    }
     val palette = if (dark) darkColorScheme(
         primary = Ink, surface = Color(0xFF201A34), background = Color(0xFF151024),
         onSurface = Color(0xFFEDE7FF), tertiary = Color(0xFF8061DB), onTertiary = Color.White,
@@ -432,7 +469,7 @@ internal fun HomeScreen(
                 },
             )
         }
-        if (dashboard == null && !loadFailed) {
+        if (resumeLoading || (dashboard == null && !loadFailed)) {
             TrophyLoading(dark, loadingStartedAt)
             return@MaterialTheme
         }

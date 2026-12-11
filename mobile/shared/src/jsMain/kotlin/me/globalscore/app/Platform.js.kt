@@ -6,6 +6,9 @@ actual fun getPlatform(): Platform = object : Platform {
     override val name = "Web"
 }
 
+@androidx.compose.runtime.Composable
+internal actual fun NativeBackHandler(enabled: Boolean, onBack: () -> Unit) = Unit
+
 actual fun initialBoldPaymentReference(): String? = window.location.search
     .removePrefix("?").split('&')
     .firstOrNull { it.startsWith("payment_reference=") }

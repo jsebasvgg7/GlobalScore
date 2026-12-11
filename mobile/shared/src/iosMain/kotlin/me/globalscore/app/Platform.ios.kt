@@ -9,3 +9,6 @@ class IOSPlatform: Platform {
 actual fun getPlatform(): Platform = IOSPlatform()
 
 actual fun initialBoldPaymentReference(): String? = null
+
+@androidx.compose.runtime.Composable
+internal actual fun NativeBackHandler(enabled: Boolean, onBack: () -> Unit) = Unit

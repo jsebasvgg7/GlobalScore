@@ -9,3 +9,8 @@ class AndroidPlatform : Platform {
 actual fun getPlatform(): Platform = AndroidPlatform()
 
 actual fun initialBoldPaymentReference(): String? = null
+
+@androidx.compose.runtime.Composable
+internal actual fun NativeBackHandler(enabled: Boolean, onBack: () -> Unit) {
+    androidx.activity.compose.BackHandler(enabled = enabled, onBack = onBack)
+}

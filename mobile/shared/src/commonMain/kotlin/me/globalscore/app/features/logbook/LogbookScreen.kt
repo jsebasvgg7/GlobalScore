@@ -218,6 +218,12 @@ internal fun LogbookScreen(
     fun deleteTeam() {
         active?.let { team -> removal = LogbookRemoval(team.name) { repository.deleteTeam(team.id) } }
     }
+    me.globalscore.app.NativeBackHandler(enabled = roomsDestination == null) {
+        if (!busy) {
+            if (teamSection != LogbookSection.Record) teamSection = LogbookSection.Record
+            else onBack()
+        }
+    }
     if (error != null) RefreshNotice(error.orEmpty(), busy) { runRequest() }
     if (pinnedError && error == null) RefreshNotice("No se pudo actualizar la sala fijada.", false) { pinnedRevision++ }
     if (roomsDestination != null && loaded != null) {

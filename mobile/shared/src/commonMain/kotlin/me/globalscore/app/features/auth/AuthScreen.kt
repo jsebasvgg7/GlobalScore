@@ -57,6 +57,7 @@ import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.exceptions.HttpRequestException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.runningFold
 import me.globalscore.app.LocalPushInvitation
 import me.globalscore.app.LocalPushSettings
 import me.globalscore.app.NativePushSupport
@@ -83,6 +84,9 @@ private val supabase by lazy {
 
 private enum class AuthPage { Welcome, Login, Register, Recovery }
 
+internal fun retainSessionDuringInitialization(previous: SessionStatus, next: SessionStatus): SessionStatus =
+    if (next == SessionStatus.Initializing && previous is SessionStatus.Authenticated) previous else next
+
 
 @Composable
 internal fun AuthScreen(
@@ -94,7 +98,10 @@ internal fun AuthScreen(
 ) {
     val database = supabase
     val client = database?.auth
-    val status = client?.sessionStatus?.collectAsState()?.value
+    val presentationStatus = remember(client) {
+        client?.sessionStatus?.runningFold<SessionStatus, SessionStatus>(SessionStatus.Initializing, ::retainSessionDuringInitialization)
+    }
+    val status = presentationStatus?.collectAsState(SessionStatus.Initializing)?.value
     val restoringSession = status == SessionStatus.Initializing || status is SessionStatus.Authenticated
     val loadingStartedAt = remember(restoringSession) { TimeSource.Monotonic.markNow() }
     val scope = rememberCoroutineScope()
@@ -290,6 +297,9 @@ internal fun AuthScreen(
         return
     }
 
+    me.globalscore.app.NativeBackHandler(enabled = page != AuthPage.Welcome) {
+        if (!busy) navigate(if (page == AuthPage.Recovery) AuthPage.Login else AuthPage.Welcome)
+    }
     AuthTheme(dark) {
         Surface(Modifier.fillMaxSize()) {
             Crossfade(page) { current ->

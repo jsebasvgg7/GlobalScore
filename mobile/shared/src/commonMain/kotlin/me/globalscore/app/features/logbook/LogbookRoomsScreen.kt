@@ -147,6 +147,7 @@ internal fun LogbookRoomsScreen(
             else { room = null; roomId = null; favoritePending = false }
         }
     }
+    me.globalscore.app.NativeBackHandler(onBack = ::goBack)
     BoxWithConstraints(Modifier.fillMaxSize().background(colors.background)) {
         val waitingHeight = (maxHeight - bottomPadding - 480.dp - if (favoriteId != null) 32.dp else 0.dp).coerceAtLeast(240.dp)
         Column(Modifier.fillMaxSize()) {

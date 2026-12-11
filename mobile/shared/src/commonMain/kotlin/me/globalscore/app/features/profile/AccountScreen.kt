@@ -115,6 +115,8 @@ internal fun AccountScreen(
         }
     }
 
+    me.globalscore.app.NativeBackHandler(onBack = back)
+
     if (current == AccountPage.Notes) {
         NotesScreen(modifier, database, userId, authId, bottomPadding) { open(AccountPage.Main) }
         return
