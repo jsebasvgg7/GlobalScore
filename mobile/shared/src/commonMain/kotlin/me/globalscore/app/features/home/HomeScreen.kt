@@ -182,6 +182,7 @@ internal fun HomeScreen(
         mutableStateOf(if (EXTERNAL_PLUS_CHECKOUT && (initialBoldPaymentReference() != null || !pendingPurchase.isNullOrBlank())) "Plus" else "Inicio")
     }
     var profileOrigin by rememberSaveable(authId) { mutableStateOf("Inicio") }
+    var profileNotesOpen by remember(authId) { mutableStateOf(false) }
     var notificationsOrigin by rememberSaveable(authId) { mutableStateOf("Inicio") }
     val styleRepository = remember(database) { PlusProfileStyleRepository(database) }
     val identityStyle = dashboard?.userId?.let { rememberPlusProfileStyle(styleRepository, it, screen) }
@@ -476,7 +477,8 @@ internal fun HomeScreen(
         val density = LocalDensity.current
         val keyboardVisible = WindowInsets.ime.getBottom(density) > 0
         val bottomInset = WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding()
-        val navigationClearance = if (keyboardVisible) 12.dp else if (screen == "Libreta") bottomInset else 86.dp + bottomInset
+        val notesVisible = screen == "Mis notas" || (screen == "Perfil" && profileNotesOpen)
+        val navigationClearance = if (keyboardVisible) 12.dp else if (screen == "Libreta" || notesVisible) bottomInset else 86.dp + bottomInset
         Box(
             Modifier.fillMaxSize().background(palette.background).imePadding(),
         ) {
@@ -644,6 +646,7 @@ internal fun HomeScreen(
                                                 onTheme = onToggleTheme,
                                                 onNotifications = openNotifications,
                                                 onExit = { screen = profileOrigin },
+                                                onNotesVisibilityChanged = { profileNotesOpen = it },
                                                 signingOut = signingOut,
                                                 signOutError = signOutError,
                                                 onSignOut = onSignOut,
@@ -708,7 +711,7 @@ internal fun HomeScreen(
                     }
                 }
             }
-            if (!keyboardVisible && screen !in listOf("Plus", "Libreta")) {
+            if (!keyboardVisible && !notesVisible && screen !in listOf("Plus", "Libreta")) {
                 NavigationBar(
                     when (screen) { "Historial de rankings" -> "Ranking"; "Plus" -> "Perfil"; else -> screen },
                     onTab = {

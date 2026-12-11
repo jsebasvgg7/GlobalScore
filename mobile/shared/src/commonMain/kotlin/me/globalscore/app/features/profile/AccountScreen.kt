@@ -87,6 +87,7 @@ internal fun AccountScreen(
     onTheme: () -> Unit,
     onNotifications: () -> Unit,
     onExit: () -> Unit,
+    onNotesVisibilityChanged: (Boolean) -> Unit,
     signingOut: Boolean,
     signOutError: String?,
     onSignOut: () -> Unit,
@@ -100,6 +101,11 @@ internal fun AccountScreen(
     val menuScroll = rememberScrollState()
     val profileStyle = rememberPlusProfileStyle(repository.plusStyles, userId, page)
     val current = AccountPage.entries.firstOrNull { it.name == page } ?: AccountPage.Info
+    val notesVisibilityChanged by rememberUpdatedState(onNotesVisibilityChanged)
+    DisposableEffect(current) {
+        notesVisibilityChanged(current == AccountPage.Notes)
+        onDispose { notesVisibilityChanged(false) }
+    }
     val centeredHeader = current != AccountPage.Main
     val open: (AccountPage) -> Unit = { destination ->
         if (destination == AccountPage.Edit) editOrigin = current.name
