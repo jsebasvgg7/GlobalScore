@@ -33,8 +33,8 @@ android {
         applicationId = "me.globalscore.app"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 5
-        versionName = "1.8"
+        versionCode = 6
+        versionName = "1.8.1"
     }
     packaging {
         resources {

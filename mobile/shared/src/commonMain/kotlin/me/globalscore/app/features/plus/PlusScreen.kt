@@ -1,6 +1,6 @@
 package me.globalscore.app.features.plus
 
-import me.globalscore.app.features.profile.LegalLinks
+import androidx.compose.ui.text.style.TextDecoration
 
 import me.globalscore.app.ui.RefreshNoticeHost
 
@@ -286,12 +286,20 @@ internal fun PlusScreen(modifier: Modifier = Modifier, database: SupabaseClient,
                 Spacer(Modifier.height(18.dp))
                 PlusBenefit("Nombre personalizado y borde exclusivo de perfil")
                 Spacer(Modifier.height(16.dp))
-                LegalLinks(contentColor = Color.White)
-                Spacer(Modifier.height(24.dp))
-                Text(if (plusActive) "Tu Plus ya está activo. Podrás volver a comprar cuando venza." else if (!EXTERNAL_PLUS_CHECKOUT) "Compras no disponibles en esta versión." else if (environment == "test") "Modo de prueba: no se realizan cobros reales ni se activa Plus." else "Pago seguro con Bold. Plus se activa después de confirmar el pago.",
-                    color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp, lineHeight = 16.sp)
+                if (plusActive) {
+                    Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            disabledContainerColor = Color.White.copy(alpha = 0.45f),
+                            disabledContentColor = PlusViolet.copy(alpha = 0.65f)
+                        )) {
+                        Text("Plus Activo")
+                    }
+                } else {
+                    Text(if (!EXTERNAL_PLUS_CHECKOUT) "Compras no disponibles en esta versión." else if (environment == "test") "Modo de prueba: no se realizan cobros reales ni se activa Plus." else "Pago seguro con Bold. Plus se activa después de confirmar el pago.",
+                        color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp, lineHeight = 16.sp)
+                }
                 notice?.let { Text(it, color = Color.White, fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp)) }
-                if (EXTERNAL_PLUS_CHECKOUT) {
+                if (EXTERNAL_PLUS_CHECKOUT && !plusActive) {
                     Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Button(onClick = {
                             if (accessLabel != null || offered == null || busy || paymentPending) return@Button
@@ -349,6 +357,9 @@ internal fun PlusScreen(modifier: Modifier = Modifier, database: SupabaseClient,
             Text(if (environment == "test") "Pruebas" else if (plans != null) "Bold" else "Próximamente", color = Color.White, fontSize = 12.sp, lineHeight = 16.sp)
             Spacer(Modifier.size(7.dp).background(PlusLime, CircleShape))
         }
+        }
+        TextButton(onClick = { uriHandler.openUri("https://globalscore.me/legal/pagos") }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+            Text("Pagos, cancelaciones y reembolsos", color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp, textDecoration = TextDecoration.Underline)
         }
     }
 }

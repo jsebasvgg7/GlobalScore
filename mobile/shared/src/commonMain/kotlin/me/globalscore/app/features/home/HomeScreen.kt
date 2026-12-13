@@ -6,6 +6,12 @@ import me.globalscore.app.ui.RefreshNoticeScope
 
 import me.globalscore.app.ui.RefreshNotice
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -769,7 +775,9 @@ private fun NavigationBar(screen: String, onTab: (String) -> Unit, onBall: () ->
     val colors = MaterialTheme.colorScheme
     val destinations = tabs + ("Partidos" to Res.drawable.huge_football)
     val labels = listOf("Inicio", "Rank", "Stats", "Perfil", "Juegos")
-    Row(
+    val selectedIndex = destinations.indexOfFirst { it.first == screen }.coerceAtLeast(0)
+    val indicatorPosition by animateFloatAsState(selectedIndex.toFloat(), tween(320, easing = FastOutSlowInEasing))
+    BoxWithConstraints(
         modifier = modifier.widthIn(max = 560.dp).fillMaxWidth()
             .padding(bottom = WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding())
             .padding(horizontal = 20.dp, vertical = 9.dp)
@@ -777,27 +785,30 @@ private fun NavigationBar(screen: String, onTab: (String) -> Unit, onBall: () ->
             .background(colors.surface, CircleShape)
             .border(1.dp, colors.primary.copy(alpha = 0.30f), CircleShape)
             .height(FloatingNavHeight).padding(horizontal = 5.dp, vertical = 5.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        destinations.forEachIndexed { index, (destination, icon) ->
-            val selected = screen == destination
-            val tint = if (selected) Color.White else colors.primary
-            Row(
-                Modifier.weight(if (selected) 2.2f else 1f).fillMaxHeight()
-                    .clip(CircleShape)
-                    .background(if (selected) colors.primary else Color.Transparent)
-                    .semantics { this.selected = selected }
-                    .clickable(role = androidx.compose.ui.semantics.Role.Tab, onClickLabel = labels[index]) {
-                        if (destination == "Partidos") onBall() else onTab(destination)
-                    },
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(painterResource(icon), labels[index], Modifier.size(23.dp), tint = tint)
-                if (selected) {
-                    Spacer(Modifier.width(5.dp))
-                    Text(labels[index], color = tint, fontSize = 13.sp, maxLines = 1)
+        val unitWidth = (maxWidth - 2.dp * (destinations.size - 1)) / (destinations.size + 1.2f)
+        Box(Modifier.offset(x = (unitWidth + 2.dp) * indicatorPosition)
+            .width(unitWidth * 2.2f).fillMaxHeight().background(colors.primary, CircleShape))
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+            destinations.forEachIndexed { index, (destination, icon) ->
+                val selected = screen == destination
+                val tint by animateColorAsState(if (selected) Color.White else colors.primary, tween(320))
+                val weight by animateFloatAsState(if (selected) 2.2f else 1f, tween(320, easing = FastOutSlowInEasing))
+                Row(
+                    Modifier.weight(weight).fillMaxHeight()
+                        .clip(CircleShape)
+                        .semantics { this.selected = selected }
+                        .clickable(role = androidx.compose.ui.semantics.Role.Tab, onClickLabel = labels[index]) {
+                            if (destination == "Partidos") onBall() else onTab(destination)
+                        },
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(painterResource(icon), labels[index], Modifier.size(23.dp), tint = tint)
+                    AnimatedVisibility(selected, enter = fadeIn(tween(240)) + expandHorizontally(tween(320)),
+                        exit = fadeOut(tween(120)) + shrinkHorizontally(tween(320))) {
+                        Text(labels[index], modifier = Modifier.padding(start = 5.dp), color = tint, fontSize = 13.sp, maxLines = 1)
+                    }
                 }
             }
         }

@@ -42,7 +42,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-internal val logbookGames = listOf("FIFA", "EA FC", "PES", "eFootball", "Otro")
+internal val logbookGames = listOf("FIFA", "FC Mobile", "EA FC", "PES", "eFootball", "DLS", "Otro")
 internal val logbookFormations = listOf("4-3-3", "4-4-2", "4-2-3-1", "3-5-2", "5-3-2", "4-1-4-1", "3-4-3", "4-5-1")
 
 @Composable
