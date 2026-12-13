@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -113,9 +114,9 @@ private val CardShape = RoundedCornerShape(13.dp)
 private val FloatingNavHeight = 58.dp
 
 private val tabs = listOf(
-    "Inicio" to Res.drawable.huge_champion,
-    "Ranking" to Res.drawable.huge_medal_01,
-    "Estadísticas" to Res.drawable.huge_chart_bar_line,
+    "Inicio" to Res.drawable.nav_home,
+    "Ranking" to Res.drawable.huge_ranking,
+    "Estadísticas" to Res.drawable.huge_analytics_01,
     "Perfil" to Res.drawable.huge_user,
 )
 
@@ -766,26 +767,40 @@ private fun HomeHeader(
 @Composable
 private fun NavigationBar(screen: String, onTab: (String) -> Unit, onBall: () -> Unit, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
+    val destinations = tabs + ("Partidos" to Res.drawable.huge_football)
+    val labels = listOf("Inicio", "Rank", "Stats", "Perfil", "Juegos")
     Row(
         modifier = modifier.widthIn(max = 560.dp).fillMaxWidth()
             .padding(bottom = WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding())
-            .padding(horizontal = 20.dp, vertical = 9.dp),
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
+            .padding(horizontal = 20.dp, vertical = 9.dp)
+            .shadow(2.dp, CircleShape, ambientColor = colors.primary, spotColor = colors.primary)
+            .background(colors.surface, CircleShape)
+            .border(1.dp, colors.primary.copy(alpha = 0.30f), CircleShape)
+            .height(FloatingNavHeight).padding(horizontal = 5.dp, vertical = 5.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            Modifier.weight(1f).height(FloatingNavHeight).shadow(3.dp, CircleShape)
-                .background(colors.surface, CircleShape)
-                .border(1.dp, colors.primary.copy(alpha = 0.13f), CircleShape)
-                .padding(horizontal = 3.dp),
-            horizontalArrangement = Arrangement.SpaceAround,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            tabs.forEach { (label, icon) ->
-                RoundAction(icon, label, selected = screen == label) { onTab(label) }
+        destinations.forEachIndexed { index, (destination, icon) ->
+            val selected = screen == destination
+            val tint = if (selected) Color.White else colors.primary
+            Row(
+                Modifier.weight(if (selected) 2.2f else 1f).fillMaxHeight()
+                    .clip(CircleShape)
+                    .background(if (selected) colors.primary else Color.Transparent)
+                    .semantics { this.selected = selected }
+                    .clickable(role = androidx.compose.ui.semantics.Role.Tab, onClickLabel = labels[index]) {
+                        if (destination == "Partidos") onBall() else onTab(destination)
+                    },
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(painterResource(icon), labels[index], Modifier.size(23.dp), tint = tint)
+                if (selected) {
+                    Spacer(Modifier.width(5.dp))
+                    Text(labels[index], color = tint, fontSize = 13.sp, maxLines = 1)
+                }
             }
         }
-        RoundAction(Res.drawable.huge_football, "Partidos para predecir", filled = true, onClick = onBall)
     }
 }
 

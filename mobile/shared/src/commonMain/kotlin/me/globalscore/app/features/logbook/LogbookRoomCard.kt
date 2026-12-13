@@ -1,13 +1,11 @@
 package me.globalscore.app.features.logbook
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -15,11 +13,15 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.layout
+import kotlin.math.roundToInt
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -30,73 +32,97 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalDensity
 import globalscore.shared.generated.resources.*
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
-import kotlin.math.abs
 
 @Composable
 internal fun LogbookRoomCard(room: LogbookRoom, userId: String, section: LogbookRoomSection) {
     var side by rememberSaveable(userId, room.code) { mutableStateOf(LogbookRoomSide.Mine) }
-    val angle = remember(room.code) { Animatable(0f) }
-    var flipping by remember(room.code) { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    val threshold = with(LocalDensity.current) { 36.dp.toPx() }
+    val progress by androidx.compose.animation.core.animateFloatAsState(
+        if (side == LogbookRoomSide.Mine) 0f else 1f,
+        animationSpec = tween(380),
+    )
     val standings = remember(room) { logbookRoomStandings(room) }
-    val member = logbookRoomMember(room, userId, side)
-    val entry = standings.firstOrNull { it.stats.member.id == member?.id }
-    if (entry == null) return
-    fun flip() {
-        if (flipping) return
-        flipping = true
-        scope.launch {
-            try {
-                angle.animateTo(90f, tween(150))
-                side = LogbookRoomView(section, side).flip().side
-                angle.snapTo(-90f)
-                angle.animateTo(0f, tween(150))
-            } finally {
-                angle.snapTo(0f)
-                flipping = false
-            }
-        }
+    val entries = listOf(LogbookRoomSide.Mine, LogbookRoomSide.Rival).map { cardSide ->
+        val member = logbookRoomMember(room, userId, cardSide)
+        standings.firstOrNull { it.stats.member.id == member?.id }
     }
-    val currentFlip by rememberUpdatedState(::flip)
+    if (entries.any { it == null }) return
+    val sectionOffsets = remember(room.code, section) { mutableStateListOf(0, 0) }
     val colors = MaterialTheme.colorScheme
     val mineMascot = painterResource(Res.drawable.logbook_mascot_mine)
     val rivalMascot = painterResource(Res.drawable.logbook_mascot_rival)
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        LogbookRoomLink(if (side == LogbookRoomSide.Mine) "Ver rival" else "Volver a mí", !flipping, ::flip)
+        LogbookRoomLink(if (side == LogbookRoomSide.Mine) "Ver rival" else "Volver a mí", true) {
+            side = if (side == LogbookRoomSide.Mine) LogbookRoomSide.Rival else LogbookRoomSide.Mine
+        }
         Spacer(Modifier.height(12.dp))
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val cardWidth = minOf(270.dp, maxWidth - 80.dp)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Box(Modifier.size(32.dp).semantics { contentDescription = "Voltear tarjeta" }.clickable(enabled = !flipping, role = Role.Button, onClick = ::flip), contentAlignment = Alignment.Center) {
-                    LogbookGlyph(LogbookSymbol.FlipPrevious, Modifier.size(18.dp), colors.primary.copy(alpha = 0.25f))
+        BoxWithConstraints(Modifier.fillMaxWidth().layout { measurable, constraints ->
+            val cards = measurable.measure(constraints)
+            val scale = 0.9f
+            layout(cards.width, (cards.height * scale).roundToInt()) {
+                cards.placeWithLayer(((cards.width * (1f - scale)) / 2).roundToInt(), 0) {
+                    scaleX = scale
+                    scaleY = scale
+                    transformOrigin = TransformOrigin(0f, 0f)
                 }
-                Box(
-                    Modifier.width(cardWidth).graphicsLayer { rotationY = angle.value; cameraDistance = 14 * density }
-                        .pointerInput(room.code, threshold) {
-                            var distance = 0f
-                            detectHorizontalDragGestures(
-                                onDragStart = { distance = 0f },
-                                onDragCancel = { distance = 0f },
-                                onDragEnd = { if (abs(distance) >= threshold) currentFlip(); distance = 0f },
-                            ) { change, amount -> change.consume(); distance += amount }
-                        },
-                ) { LogbookCardFace(entry, if (side == LogbookRoomSide.Mine) mineMascot else rivalMascot, section) }
-                Box(Modifier.size(32.dp).semantics { contentDescription = "Voltear tarjeta" }.clickable(enabled = !flipping, role = Role.Button, onClick = ::flip), contentAlignment = Alignment.Center) {
-                    LogbookGlyph(LogbookSymbol.FlipNext, Modifier.size(18.dp), colors.primary.copy(alpha = 0.25f))
+            }
+        }) {
+            val shiftX = minOf(58.dp, maxWidth * 0.18f)
+            val cardWidth = minOf(270.dp, maxWidth - shiftX)
+            androidx.compose.ui.layout.Layout(
+                modifier = Modifier.fillMaxWidth(),
+                content = {
+                    entries.forEachIndexed { index, entry ->
+                        val cardSide = if (index == 0) LogbookRoomSide.Mine else LogbookRoomSide.Rival
+                        val mascot = if (index == 0) mineMascot else rivalMascot
+                        Box(
+                            Modifier.width(cardWidth)
+                                .clickable(role = Role.Button,
+                                    onClickLabel = if (index == 0) "Mostrar mi tarjeta" else "Mostrar tarjeta rival") {
+                                    if (side != cardSide) side = cardSide
+                                },
+                        ) {
+                            LogbookCardFace(requireNotNull(entry), mascot, section, recessed = side != cardSide) { offset ->
+                                if (sectionOffsets[index] != offset) sectionOffsets[index] = offset
+                            }
+                            if (side != cardSide) {
+                                Image(mascot, null, Modifier.align(Alignment.TopEnd).padding(12.dp).size(32.dp))
+                            }
+                        }
+                    }
+                },
+            ) { measurables, constraints ->
+                val cardConstraints = constraints.copy(
+                    minWidth = cardWidth.roundToPx(), maxWidth = cardWidth.roundToPx(),
+                    minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity,
+                )
+                val cards = measurables.map { it.measure(cardConstraints) }
+                val cardHeight = cards.maxOf { it.height }
+                val shiftY = if (sectionOffsets.all { it > 0 }) {
+                    (cardHeight - sectionOffsets.min() + 8.dp.roundToPx()).coerceAtLeast(0)
+                } else 118.dp.roundToPx()
+                val height = cardHeight + shiftY
+                val start = (constraints.maxWidth - cardWidth.roundToPx() - shiftX.roundToPx()) / 2
+                layout(constraints.maxWidth, height) {
+                    cards.forEachIndexed { index, card ->
+                        val depth = if (index == 0) progress else 1f - progress
+                        card.placeRelative(
+                            x = start + (shiftX.toPx() * depth).toInt(),
+                            y = (shiftY * depth).toInt(),
+                            zIndex = 1f - depth,
+                        )
+                    }
                 }
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(16.dp))
         Text("1 vs 1. Código: ${room.code}", color = colors.primary.copy(alpha = 0.65f), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(20.dp))
     }
 }
 
 @Composable
-private fun LogbookCardFace(entry: LogbookRoomStanding, mascot: Painter, section: LogbookRoomSection) {
+private fun LogbookCardFace(entry: LogbookRoomStanding, mascot: Painter, section: LogbookRoomSection, recessed: Boolean, onSectionOffset: (Int) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val stats = entry.stats
     val large = LocalDensity.current.fontScale > 1.5f
@@ -116,9 +142,10 @@ private fun LogbookCardFace(entry: LogbookRoomStanding, mascot: Painter, section
                     null, Modifier.width(170.dp).height(160.dp).offset(x = 10.dp),
                 )
                 Spacer(Modifier.height(6.dp))
-                Image(painterResource(Res.drawable.logbook_card_decoration), null, Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(25.dp))
+                LogbookCardDecoration(recessed)
                 Spacer(Modifier.height(6.dp))
-                Text(when (section) { LogbookRoomSection.Data -> "Datos"; LogbookRoomSection.Goals -> "Goles"; LogbookRoomSection.Stats -> "Stats" }, fontWeight = FontWeight.Bold)
+                Text(when (section) { LogbookRoomSection.Data -> "Datos"; LogbookRoomSection.Goals -> "Goles"; LogbookRoomSection.Stats -> "Stats" }, modifier = Modifier.onGloballyPositioned { onSectionOffset(it.positionInParent().y.toInt()) },
+                    fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(6.dp))
                 when (section) {
                     LogbookRoomSection.Data -> {
@@ -163,6 +190,29 @@ private fun LogbookCardFace(entry: LogbookRoomStanding, mascot: Painter, section
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun LogbookCardDecoration(recessed: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(25.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        HorizontalDivider(Modifier.weight(1f), thickness = 1.5.dp, color = colors.primary)
+        listOf(
+            Res.drawable.logbook_roster_circle_check,
+            Res.drawable.logbook_card_cancel_circle,
+            Res.drawable.logbook_card_minus_sign_circle,
+            Res.drawable.logbook_card_activity_circle,
+        ).forEach { icon ->
+            Box(Modifier.size(16.dp).background(colors.primary), contentAlignment = Alignment.Center) {
+                Icon(painterResource(icon), null, Modifier.size(12.dp), tint = colors.onPrimary)
+            }
+        }
+        HorizontalDivider(Modifier.weight(1f).alpha(if (recessed) 0f else 1f), thickness = 1.5.dp, color = colors.primary)
     }
 }
 

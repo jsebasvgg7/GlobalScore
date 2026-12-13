@@ -32,6 +32,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
@@ -172,22 +173,22 @@ internal fun AccountScreen(
                                             publicRepository.titles(userId, monthly = false).size
                                     }
                                     ProfileMenuSection("General")
-                                    ProfileMenuLink("modo oscuro", "apariencia de la app", Res.drawable.huge_sun_01,
+                                    ProfileMenuLink("modo oscuro", "apariencia de la app", Res.drawable.huge_moon_02,
                                         trailing = { ProfileThemeSwitch(dark, onTheme) })
                                     ProfileMenuLink("notificaciones", "centro de avisos e info.", Res.drawable.huge_notification_01, action = onNotifications)
                                     ProfileMenuSection("Progreso")
-                                    ProfileMenuLink("estadísticas", "verificación de rendimiento", Res.drawable.huge_chart_bar_line) { open(AccountPage.Stats) }
+                                    ProfileMenuLink("estadísticas", "verificación de rendimiento", Res.drawable.huge_analytics_01) { open(AccountPage.Stats) }
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         ProfileMenuLink("logros", progress?.first?.let { "$it items" }, Res.drawable.huge_medal_01, Modifier.weight(1f)) { open(AccountPage.Achievements) }
-                                        ProfileMenuLink("títulos", progress?.second?.let { "$it items" }, Res.drawable.huge_award_01, Modifier.weight(1f)) { open(AccountPage.Titles) }
+                                        ProfileMenuLink("títulos", progress?.second?.let { "$it items" }, Res.drawable.huge_champion, Modifier.weight(1f)) { open(AccountPage.Titles) }
                                     }
                                     ProfileMenuSection("Mi actividad")
-                                    ProfileMenuLink("historial", "tus pronósticos de partidos", Res.drawable.huge_folder_01) { open(AccountPage.History) }
-                                    ProfileMenuLink("mis notas", "Tus notas personales", Res.drawable.huge_notebook_01) { open(AccountPage.Notes) }
+                                    ProfileMenuLink("historial", "tus pronósticos de partidos", Res.drawable.huge_book_open_02) { open(AccountPage.History) }
+                                    ProfileMenuLink("mis notas", "Tus notas personales", Res.drawable.huge_notebook_pen) { open(AccountPage.Notes) }
                                     ProfileMenuLink("campeonatos", championships?.let(::profileCount), Res.drawable.hall_crown) { open(AccountPage.Championships) }
                                     ProfileMenuSection("Cuenta")
-                                    ProfileMenuLink("editar perfil", "personalización del perfil", Res.drawable.profile_pencil) { open(AccountPage.Edit) }
-                                    ProfileMenuLink("ajustes", "cuenta y preferencias", Res.drawable.huge_user) { open(AccountPage.Settings) }
+                                    ProfileMenuLink("editar perfil", "personalización del perfil", Res.drawable.huge_edit_04) { open(AccountPage.Edit) }
+                                    ProfileMenuLink("ajustes", "cuenta y preferencias", Res.drawable.huge_user_settings_01) { open(AccountPage.Settings) }
                                 }
                                 AccountPage.Edit -> ProfileLoad(userId, load = { repository.user(userId) }) { user ->
                                     AccountEditor(repository, userId, authId, user) { name, avatar, banner ->
@@ -465,28 +466,32 @@ private fun ProfileMenuLink(
     action: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
+    val dark = colors.background.luminance() < 0.5f
+    val accent = if (dark) colors.primary else Color(0xFF684FFF)
+    val outline = Color(0xFF674FFF)
     val shape = RoundedCornerShape(10.dp)
     val card = modifier.fillMaxWidth().padding(end = 2.dp, bottom = 2.dp)
-        .shadow(2.dp, shape, ambientColor = colors.primary, spotColor = colors.primary)
-        .clip(shape).background(colors.surface)
+        .then(if (dark) Modifier.shadow(2.dp, shape, ambientColor = colors.primary, spotColor = colors.primary) else Modifier)
+        .clip(shape).background(if (dark) colors.surface else outline.copy(alpha = 0.025f))
+        .then(if (dark) Modifier else Modifier.border(1.dp, outline.copy(alpha = 0.30f), shape))
     Row(
         card.then(if (action == null) Modifier else Modifier.clickable(role = Role.Button, onClick = action))
-            .heightIn(min = 56.dp).padding(horizontal = 8.dp, vertical = 6.dp),
+            .heightIn(min = if (dark) 56.dp else 65.dp).padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(Modifier.size(40.dp).background(colors.tertiary, CircleShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(40.dp).background(if (dark) colors.tertiary else accent, CircleShape), contentAlignment = Alignment.Center) {
             if (glyphContent != null) glyphContent()
-            else Icon(painterResource(glyph), null, Modifier.size(20.dp), tint = colors.onTertiary)
+            else Icon(painterResource(glyph), null, Modifier.size(20.dp), tint = if (dark) colors.onTertiary else Color.White)
         }
         Column(Modifier.weight(1f)) {
-            Text(label.replaceFirstChar { it.lowercaseChar() }, color = colors.primary, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(label.replaceFirstChar { it.lowercaseChar() }, color = accent, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             description?.let {
-                Text(it, color = colors.primary.copy(alpha = 0.86f), style = MaterialTheme.typography.bodySmall)
+                Text(it, color = accent.copy(alpha = if (dark) 0.86f else 0.72f), style = MaterialTheme.typography.bodySmall)
             }
         }
         trailing?.invoke()
-        if (action != null && trailing == null) Text("›", color = colors.primary, style = MaterialTheme.typography.titleLarge)
+        if (action != null && trailing == null) Text("›", color = accent, style = MaterialTheme.typography.titleLarge)
     }
 }
 

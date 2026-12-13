@@ -123,14 +123,42 @@ internal fun LogbookAction(
 internal fun LogbookHeader(
     team: LogbookTeam?, avatar: String?, banner: String?, room: Boolean = false,
     enabled: Boolean = true, onBack: () -> Unit, onAdd: (() -> Unit)?, backEnabled: Boolean = true,
+    pinnedCode: String? = null, onPinned: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val overlap = if (room) 89.dp else 74.dp
     val statusInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    if (room) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.fillMaxWidth().height(80.dp + statusInset).background(colors.tertiary)) {
+                RemoteImage(banner, Modifier.matchParentSize().graphicsLayer { alpha = 0.65f }, ContentScale.Crop)
+                Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.35f)))
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(24.dp)
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, colors.background))))
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp + statusInset),
+                    horizontalArrangement = Arrangement.SpaceBetween) {
+                    LogbookAction(LogbookSymbol.Back, "Volver", backEnabled, onClick = onBack)
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp), content = actions)
+                }
+            }
+            if (pinnedCode != null) {
+                Row(Modifier.padding(top = 8.dp).clip(RoundedCornerShape(6.dp))
+                    .clickable(enabled = onPinned != null, role = Role.Button) { onPinned?.invoke() }
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    LogbookStar(false, Modifier.size(17.dp))
+                    Text(pinnedCode, color = colors.primary, fontWeight = FontWeight.Bold,
+                        textDecoration = TextDecoration.Underline, maxLines = 1)
+                }
+            }
+        }
+        return
+    }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.fillMaxWidth().height(315.dp - overlap + statusInset)) {
-            Box(Modifier.fillMaxWidth().height(192.dp + statusInset).background(colors.tertiary)) {
+        Box(Modifier.fillMaxWidth().height(299.dp - overlap + statusInset)) {
+            Box(Modifier.fillMaxWidth().height(176.dp + statusInset).background(colors.tertiary)) {
                 RemoteImage(banner, Modifier.matchParentSize().graphicsLayer { alpha = 0.9f }, ContentScale.Crop)
                 Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(48.dp).background(Brush.verticalGradient(listOf(Color.Transparent, colors.background))))
                 Row(
@@ -141,7 +169,7 @@ internal fun LogbookHeader(
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp), content = actions)
                 }
             }
-            Box(Modifier.align(Alignment.TopCenter).offset(y = 192.dp + statusInset - overlap).size(123.dp)) {
+            Box(Modifier.align(Alignment.TopCenter).offset(y = 176.dp + statusInset - overlap).size(123.dp)) {
                 Surface(
                     Modifier.fillMaxSize(), shape = CircleShape, color = colors.tertiary,
                     border = BorderStroke(3.dp, colors.background),
@@ -165,12 +193,12 @@ internal fun LogbookHeader(
                 }
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(4.dp))
         Text(
             team?.name ?: "Mi equipo", modifier = Modifier.padding(horizontal = 20.dp),
             style = MaterialTheme.typography.titleLarge, color = colors.primary, textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(2.dp))
         Row(
             Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -180,6 +208,18 @@ internal fun LogbookHeader(
             Spacer(Modifier.width(8.dp))
             LogbookGlyph(LogbookSymbol.Gamepad, Modifier.size(20.dp))
             Text(team?.game ?: "—", color = colors.primary.copy(alpha = 0.7f), fontWeight = FontWeight.Bold)
+            if (pinnedCode != null) {
+                Row(
+                    Modifier.clip(RoundedCornerShape(6.dp))
+                        .clickable(enabled = onPinned != null, role = Role.Button) { onPinned?.invoke() }
+                        .padding(horizontal = 4.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    LogbookStar(false, Modifier.size(17.dp))
+                    Text(pinnedCode, color = colors.primary, fontWeight = FontWeight.Bold, textDecoration = TextDecoration.Underline, maxLines = 1)
+                }
+            }
         }
     }
 }

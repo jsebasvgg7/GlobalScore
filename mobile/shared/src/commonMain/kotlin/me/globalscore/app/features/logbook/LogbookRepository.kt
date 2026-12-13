@@ -54,6 +54,11 @@ internal class LogbookPlayer(private val row: JsonObject) {
     val id = requireNotNull(row.text("id"))
     val name = row.text("name").orEmpty()
     val position = row.text("pos").orEmpty()
+    val shirt = row.text("shirt_number")?.toIntOrNull()
+    val avatarStyle = row.text("avatar_style") ?: "light"
+    val maradona = row.text("maradona_avatar") == "true"
+    val captain = row.text("is_captain") == "true"
+    val favorite = row.text("is_favorite") == "true"
     val sortOrder = row.count("sort_order")
     val createdAt = row.text("created_at").orEmpty()
     fun count(counter: LogbookCounter) = row.count(counter.column)
@@ -65,7 +70,7 @@ internal class LogbookRepository(private val client: SupabaseClient, private val
         var start = 0L
         do {
             val page = client.from("libreta_teams").select(
-                Columns.raw("*,libreta_players(id,name,pos,g,a,mvp,sort_order,created_at)"),
+                Columns.raw("*,libreta_players(*)"),
             ) {
                 filter { eq("user_id", userId) }
                 order("created_at", Order.DESCENDING)
@@ -99,20 +104,18 @@ internal class LogbookRepository(private val client: SupabaseClient, private val
         return id
     }
 
-    suspend fun savePlayer(teamId: String, id: String?, name: String, position: String) {
-        val details = buildJsonObject {
-            put("name", name)
-            put("pos", position)
-        }
-        val table = client.from("libreta_players")
-        if (id == null) {
-            table.insert(JsonObject(details + buildJsonObject { put("team_id", teamId) }))
-        } else {
-            table.update(details) {
-                filter { eq("id", id); eq("team_id", teamId) }
-                select(Columns.list("id"))
-            }.decodeList<JsonObject>().single()
-        }
+    suspend fun savePlayer(teamId: String, player: LogbookPlayerDraft) {
+        client.postgrest.rpc("libreta_save_roster_player", buildJsonObject {
+            put("p_team_id", teamId)
+            put("p_player_id", player.id?.let(::JsonPrimitive) ?: kotlinx.serialization.json.JsonNull)
+            put("p_name", player.name.trim())
+            put("p_position", player.position)
+            put("p_shirt", player.shirt.toInt())
+            put("p_avatar", player.avatar)
+            put("p_maradona", player.maradona)
+            put("p_captain", player.captain)
+            put("p_favorite", player.favorite)
+        })
     }
 
     suspend fun changeCounter(teamId: String, playerId: String?, counter: LogbookCounter, old: Int, delta: Int) {

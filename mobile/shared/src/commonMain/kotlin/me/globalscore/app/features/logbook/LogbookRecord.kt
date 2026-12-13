@@ -73,14 +73,14 @@ internal fun LogbookRecord(team: LogbookTeam, enabled: Boolean, onTopScorer: (St
                 LogbookDifference(team, Modifier.fillMaxWidth())
             }
         } else Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                LogbookGoalRow("GA", team.goalsFor)
-                LogbookGoalRow("GC", team.count(LogbookCounter.Conceded).toLong())
-            }
             Column(Modifier.width(36.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 LogbookStep("+", "Sumar goles en contra", enabled && team.count(LogbookCounter.Conceded) < Int.MAX_VALUE) { onChange(LogbookCounter.Conceded, 1) }
                 LogbookCounterHandle(true, enabled) { onChange(LogbookCounter.Conceded, it) }
                 LogbookStep("−", "Restar goles en contra", enabled && team.count(LogbookCounter.Conceded) > 0) { onChange(LogbookCounter.Conceded, -1) }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LogbookGoalRow("GA", team.goalsFor)
+                LogbookGoalRow("GC", team.count(LogbookCounter.Conceded).toLong())
             }
             LogbookDifference(team, Modifier.width(100.dp))
         }
@@ -151,22 +151,22 @@ private fun LogbookRecordRing(label: String, value: Int, enabled: Boolean, modif
         }
         Row(Modifier.wrapContentWidth(unbounded = true), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
             LogbookStep("−", "Restar $label", enabled && value > 0) { onChange(-1) }
-            LogbookCounterHandle(false, enabled, onChange)
+            LogbookCounterHandle(false, enabled, onChange = onChange)
             LogbookStep("+", "Sumar $label", enabled && value < Int.MAX_VALUE) { onChange(1) }
         }
     }
 }
 
 @Composable
-internal fun LogbookStep(symbol: String, label: String, enabled: Boolean, onClick: () -> Unit) {
+internal fun LogbookStep(symbol: String, label: String, enabled: Boolean, large: Boolean = false, onClick: () -> Unit) {
     Box(
-        Modifier.size(32.dp).semantics { contentDescription = label }.clip(CircleShape)
+        Modifier.size(if (large) 42.dp else 32.dp).semantics { contentDescription = label }.clip(CircleShape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center,
-    ) { Text(symbol, color = MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 0.7f else 0.25f), fontSize = 16.sp) }
+    ) { Text(symbol, color = MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 0.7f else 0.25f), fontSize = if (large) 22.sp else 16.sp) }
 }
 
 @Composable
-internal fun LogbookCounterHandle(vertical: Boolean, enabled: Boolean, onChange: (Int) -> Unit) {
+internal fun LogbookCounterHandle(vertical: Boolean, enabled: Boolean, large: Boolean = false, onChange: (Int) -> Unit) {
     val threshold = with(LocalDensity.current) { 22.dp.toPx() }
     var distance by remember { mutableFloatStateOf(0f) }
     val latestChange by rememberUpdatedState(onChange)
@@ -176,7 +176,7 @@ internal fun LogbookCounterHandle(vertical: Boolean, enabled: Boolean, onChange:
         distance = 0f
     }
     Box(
-        Modifier.size(32.dp).semantics { contentDescription = if (vertical) "Desliza arriba para sumar o abajo para restar GC" else "Desliza a la derecha para sumar o a la izquierda para restar" }
+        Modifier.size(if (large) 42.dp else 32.dp).semantics { contentDescription = if (vertical) "Desliza arriba para sumar o abajo para restar GC" else "Desliza a la derecha para sumar o a la izquierda para restar" }
             .pointerInput(vertical, enabled, threshold) {
                 if (enabled) {
                     if (vertical) detectVerticalDragGestures(onDragEnd = ::finish, onDragCancel = { distance = 0f }) { change, amount -> change.consume(); distance += amount }
@@ -184,7 +184,7 @@ internal fun LogbookCounterHandle(vertical: Boolean, enabled: Boolean, onChange:
                 }
             }, contentAlignment = Alignment.Center,
     ) {
-        LogbookGlyph(LogbookSymbol.Handle, Modifier.size(20.dp).graphicsLayer {
+        LogbookGlyph(LogbookSymbol.Handle, Modifier.size(if (large) 26.dp else 20.dp).graphicsLayer {
             rotationZ = if (vertical) 90f else 0f
             if (vertical) translationY = distance.coerceIn(-12.dp.toPx(), 12.dp.toPx()) else translationX = distance.coerceIn(-12.dp.toPx(), 12.dp.toPx())
         })

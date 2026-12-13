@@ -3,7 +3,6 @@ package me.globalscore.app.features.logbook
 import me.globalscore.app.ui.EmptyContent
 
 import me.globalscore.app.ui.RefreshNotice
-import me.globalscore.app.ui.RefreshNoticeHost
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -149,15 +148,20 @@ internal fun LogbookRoomsScreen(
     }
     me.globalscore.app.NativeBackHandler(onBack = ::goBack)
     BoxWithConstraints(Modifier.fillMaxSize().background(colors.background)) {
-        val waitingHeight = (maxHeight - bottomPadding - 480.dp - if (favoriteId != null) 32.dp else 0.dp).coerceAtLeast(240.dp)
+        val waitingHeight = (maxHeight - bottomPadding - 480.dp).coerceAtLeast(240.dp)
         Column(Modifier.fillMaxSize()) {
-            RefreshNoticeHost()
             LazyColumn(
                 Modifier.weight(1f), contentPadding = PaddingValues(bottom = bottomPadding),
                 verticalArrangement = Arrangement.spacedBy(0.dp),
             ) {
                 item(key = "room-header") {
-                    LogbookHeader(headerTeam, avatar, banner, room = comparison, enabled = !busy && teamActionsEnabled, onBack = ::goBack, onAdd = onAddTeam, backEnabled = !busy) {
+                    val pinnedCode = if (roomId != null) current?.code else favorite?.code
+                    LogbookHeader(headerTeam, avatar, banner, room = comparison, enabled = !busy && teamActionsEnabled, onBack = ::goBack, onAdd = onAddTeam, backEnabled = !busy,
+                        pinnedCode = pinnedCode,
+                        onPinned = if (comparison && !busy) {
+                            { room = null; roomId = null }
+                        } else favoriteId?.takeIf { !busy && it != roomId }?.let { id -> { openRoom(id) } },
+                    ) {
                         if (roomId == null) {
                             LogbookAction(LogbookSymbol.Delete, "Eliminar equipo", !busy && teamActionsEnabled && selectedTeam != null, onClick = onDeleteTeam)
                             LogbookAction(LogbookSymbol.Switch, "Cambiar equipo", !busy && teamActionsEnabled && teams.isNotEmpty(), onClick = onSwitchTeam)
@@ -171,7 +175,6 @@ internal fun LogbookRoomsScreen(
                 item(key = "room-tabs") {
                     Column(Modifier.padding(horizontal = 20.dp)) {
                         if (comparison) {
-                            LogbookRoomLink("${headerTeam?.name ?: "Mi equipo"} vs ${rival?.name ?: "Rival"}", !busy) { room = null; roomId = null }
                             Spacer(Modifier.height(12.dp))
                             LogbookTabs(
                                 listOf(LogbookRoomSection.Data to "Datos", LogbookRoomSection.Goals to "Goles", LogbookRoomSection.Stats to "Stats"),
@@ -179,11 +182,6 @@ internal fun LogbookRoomsScreen(
                             ) { roomSection = it }
                         } else {
                             Spacer(Modifier.height(4.dp))
-                            favoriteId?.let { id ->
-                                val label = if (currentPinned) "${headerTeam?.name ?: "Mi equipo"} vs ${rival?.name ?: "Esperando rival"}"
-                                    else "${favorite?.teamName ?: "Mi equipo"} vs ${favorite?.rivalName ?: "Esperando rival"}"
-                                LogbookRoomLink(label, !busy) { if (roomId != id) openRoom(id) }
-                            }
                             Spacer(Modifier.height(12.dp))
                             LogbookTabs(
                                 listOf(LogbookSection.Record to "Récord", LogbookSection.Players to "Plantilla", LogbookSection.Rooms to "Salas"),

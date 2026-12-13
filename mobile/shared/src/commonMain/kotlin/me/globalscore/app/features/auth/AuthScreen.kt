@@ -335,7 +335,8 @@ internal fun AuthScreen(
                                 val recovery = current == AuthPage.Recovery
                                 val locked = busy
                                 AuthBrand(Modifier.align(Alignment.Start))
-                                if (register || recovery) Spacer(Modifier.weight(1f))
+                                if (register) Spacer(Modifier.height(12.dp))
+                                else if (recovery) Spacer(Modifier.weight(1f))
                                 else Spacer(Modifier.height(if (compactLogin) 4.dp else 8.dp))
                                 AuthHeading(
                                     when {
@@ -385,7 +386,15 @@ internal fun AuthScreen(
                                 if (register) {
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                         Checkbox(adultConfirmed, { adultConfirmed = it }, enabled = !locked)
-                                        Text("Confirmo que tengo 18 años o más")
+                                        Text(
+                                            "Confirmo que tengo 18 años o más",
+                                            modifier = Modifier.weight(1f),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            maxLines = 1,
+                                            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
+                                                minFontSize = 10.sp, maxFontSize = 12.sp,
+                                            ),
+                                        )
                                     }
                                 }
                                 if (current == AuthPage.Login) {
@@ -406,7 +415,7 @@ internal fun AuthScreen(
                                     enabled = client != null && !locked &&
                                         email.isNotBlank() && (recovery || password.isNotEmpty()) &&
                                         (!register || (adultConfirmed && name.isNotBlank() && password.length >= 6)),
-                                    modifier = Modifier.padding(top = if (register) 12.dp else 0.dp),
+                                    modifier = Modifier.padding(top = if (register) 2.dp else 0.dp),
                                 ) {
                                     if (client != null && !busy && current == page) {
                                         notice = null
@@ -452,7 +461,8 @@ internal fun AuthScreen(
                                 }
                                 notice?.let { Text(it, textAlign = TextAlign.Center) }
                                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center) }
-                                if (register || recovery) Spacer(Modifier.weight(1f))
+                                if (register) Spacer(Modifier.height(8.dp))
+                                else if (recovery) Spacer(Modifier.weight(1f))
                                 Row(
                                     Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.Center,
@@ -488,6 +498,7 @@ private fun AuthTheme(dark: Boolean, content: @Composable () -> Unit) {
         it.copy(
             bodyLarge = it.bodyLarge.copy(fontFamily = font),
             bodyMedium = it.bodyMedium.copy(fontFamily = font),
+            bodySmall = it.bodySmall.copy(fontFamily = font),
             labelLarge = it.labelLarge.copy(fontFamily = font),
             headlineMedium = it.headlineMedium.copy(fontFamily = font, fontWeight = FontWeight.Bold),
             titleLarge = it.titleLarge.copy(fontFamily = font, fontWeight = FontWeight.Bold),

@@ -29,12 +29,13 @@ internal fun RefreshNotice(message: String, loading: Boolean = false, onReload: 
 }
 
 @Composable
-private fun RefreshNoticeCard(message: String, loading: Boolean, onReload: () -> Unit) {
+private fun RefreshNoticeCard(message: String, loading: Boolean, onReload: () -> Unit, floating: Boolean = false) {
     val primary = MaterialTheme.colorScheme.primary
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(10.dp),
-        color = primary.copy(alpha = 0.06f),
+        color = if (floating) MaterialTheme.colorScheme.surface else primary.copy(alpha = 0.06f),
+        shadowElevation = if (floating) 5.dp else 0.dp,
         border = BorderStroke(1.dp, primary.copy(alpha = 0.12f)),
     ) {
         Row(
@@ -84,7 +85,7 @@ internal fun RefreshNoticeScope(
 }
 
 @Composable
-internal fun RefreshNoticeHost() {
+internal fun RefreshNoticeHost(modifier: Modifier = Modifier, floating: Boolean = false) {
     val failures = LocalRefreshNotices.current?.values?.toList().orEmpty()
     val fallback = LocalRefreshFallback.current
     val active = failures + listOfNotNull(fallback)
@@ -94,9 +95,9 @@ internal fun RefreshNoticeHost() {
         failures.size > 1 -> "No se pudieron actualizar algunos datos. Vuelve a intentarlo."
         else -> fallback?.message.orEmpty()
     }
-    Box(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-        RefreshNoticeCard(message, active.any { it.loading }) {
+    Box(modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        RefreshNoticeCard(message, active.any { it.loading }, onReload = {
             active.forEach { it.reload() }
-        }
+        }, floating = floating)
     }
 }
