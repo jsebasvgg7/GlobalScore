@@ -375,7 +375,7 @@ export const leagueLogoUrlMap = {
   // FIFA
   'FIFA World Cup': 'https://auquyjigjceqzwpjbbff.supabase.co/storage/v1/object/public/league-logos/FIFA World Cup.png',
   'FIFA': 'https://auquyjigjceqzwpjbbff.supabase.co/storage/v1/object/public/league-logos/FIFA.png',
-  'Nations League': 'https://images.fotmob.com/image_resources/logo/leaguelogo/dark/9806.png',
+  'Nations League': `${LEAGUE_LOGOS_BASE_URL}/nation.png`,
   'Club Friendly': 'https://auquyjigjceqzwpjbbff.supabase.co/storage/v1/object/public/league-logos/clubfriendly.png',
   // Competiciones Europeas
   'Champions League': resolveLeagueLogoUrl('Champions League', 'light'),
@@ -384,31 +384,31 @@ export const leagueLogoUrlMap = {
 
   // España
   'La Liga': `${LEAGUE_LOGOS_BASE_URL}/espana.png`,
-  'Copa del Rey': 'https://images.fotmob.com/image_resources/logo/leaguelogo/dark/138.png',
-  'Supercopa de España': 'https://images.fotmob.com/image_resources/logo/leaguelogo/dark/139.png',
+  'Copa del Rey': `${LEAGUE_LOGOS_BASE_URL}/copadelrey.png`,
+  'Supercopa de España': `${LEAGUE_LOGOS_BASE_URL}/spainsupercup.png`,
 
   // Inglaterra
   'Premier League': `${LEAGUE_LOGOS_BASE_URL}/inglaterra.png`,
-  'FA Cup': 'https://images.fotmob.com/image_resources/logo/leaguelogo/dark/132.png',
-  'EFL Cup': 'https://images.fotmob.com/image_resources/logo/leaguelogo/dark/133.png',
-  'Carabao Cup': 'https://images.fotmob.com/image_resources/logo/leaguelogo/dark/133.png',
-  'Community Shield': 'https://images.fotmob.com/image_resources/logo/leaguelogo/dark/247.png',
+  'FA Cup': `${LEAGUE_LOGOS_BASE_URL}/facup.png`,
+  'EFL Cup': `${LEAGUE_LOGOS_BASE_URL}/eflcup.png`,
+  'Carabao Cup': `${LEAGUE_LOGOS_BASE_URL}/eflcup.png`,
+  'Community Shield': `${LEAGUE_LOGOS_BASE_URL}/communityshield.png`,
 
   // Italia
   'Serie A': `${LEAGUE_LOGOS_BASE_URL}/italia.png`,
-  'Coppa Italia': 'https://images.fotmob.com/image_resources/logo/leaguelogo/dark/141.png',
-  'Supercoppa Italiana': 'https://images.fotmob.com/image_resources/logo/leaguelogo/dark/222.png',
+  'Coppa Italia': `${LEAGUE_LOGOS_BASE_URL}/coppaitalia.png`,
+  'Supercoppa Italiana': `${LEAGUE_LOGOS_BASE_URL}/supercoppaitaliana.png`,
 
   // Alemania
   'Bundesliga': `${LEAGUE_LOGOS_BASE_URL}/alemania.png`,
-  'DFB Pokal': 'https://images.fotmob.com/image_resources/logo/leaguelogo/dark/209.png',
-  'Copa de Alemania': 'https://images.fotmob.com/image_resources/logo/leaguelogo/dark/209.png',
-  'Supercopa de Alemania': 'https://images.fotmob.com/image_resources/logo/leaguelogo/dark/8924.png',
+  'DFB Pokal': `${LEAGUE_LOGOS_BASE_URL}/pokal.png`,
+  'Copa de Alemania': `${LEAGUE_LOGOS_BASE_URL}/pokal.png`,
+  'Supercopa de Alemania': `${LEAGUE_LOGOS_BASE_URL}/supercopadealemania.png`,
 
   // Francia
   'Ligue 1': `${LEAGUE_LOGOS_BASE_URL}/francia.png`,
-  'Coupe de France': 'https://images.fotmob.com/image_resources/logo/leaguelogo/dark/134.png',
-  'Supercopa de Francia': 'https://images.fotmob.com/image_resources/logo/leaguelogo/dark/207.png',
+  'Coupe de France': `${LEAGUE_LOGOS_BASE_URL}/coupedefrance.png`,
+  'Supercopa de Francia': `${LEAGUE_LOGOS_BASE_URL}/supercopadefrancia.png`,
 };
 
 // Mantener compatibilidad con código antiguo
