@@ -197,4 +197,42 @@ class LogbookStateTest {
         assertEquals(LogbookRoomSide.Rival, view.flip().side)
         assertEquals(view, view.flip().flip())
     }
+
+    @Test
+    fun ballonDorBreaksRoomTieWithExactlyOnePoint() {
+        val room = LogbookRoom(buildJsonObject {
+            put("status", "active")
+            put("members", JsonArray(listOf(member("a", team()), member("b", team()))))
+            put("ballon_dor", buildJsonObject { put("winner", buildJsonObject { put("user_id", "b"); put("name", "Ganador") }) })
+        })
+        val standings = logbookRoomStandings(room)
+        assertEquals("b", standings.first().stats.member.id)
+        assertEquals(listOf(1, 0), standings.map { it.points })
+        assertEquals("1", standings.first().position)
+    }
+
+    @Test
+    fun finishedBallonDorDoesNotDoubleCountTheSavedPoint() {
+        val room = LogbookRoom(buildJsonObject {
+            put("status", "finished")
+            put("members", JsonArray(listOf(member("a", team()), member("b", team()))))
+            put("final_points", buildJsonObject { put("a", 1); put("b", 0) })
+            put("ballon_dor", buildJsonObject { put("winner", buildJsonObject { put("user_id", "a") }) })
+        })
+        assertEquals(listOf(1, 0), logbookRoomStandings(room).map { it.points })
+    }
+
+    @Test
+    fun votingRequiresFiveCandidatesForEachMember() {
+        fun ballot(count: Int) = LogbookBallot(buildJsonObject {
+            put("candidates", buildJsonObject {
+                put("a", JsonArray((1..5).map { player("a$it", 0, it) }))
+                put("b", JsonArray((1..count).map { player("b$it", 0, it) }))
+            })
+        })
+        val members = listOf(RoomMember(member("a", team())), RoomMember(member("b", team())))
+        assertFalse(ballot(4).ready(members))
+        assertTrue(ballot(5).ready(members))
+        assertFalse(ballot(5).ready(members.take(1)))
+    }
 }

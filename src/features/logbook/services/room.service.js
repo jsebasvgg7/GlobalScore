@@ -21,6 +21,7 @@ function fromRoomRow(row) {
     startedAt: row.started_at,
     finishedAt: row.finished_at,
     finalPoints: row.final_points ?? null,
+    ballonDor: row.ballon_dor ?? { candidates: {}, votes: {}, revision: 0, winner: null },
     myPinned: row.my_pinned ?? false,
     members: (row.members ?? []).map(fromMemberRow),
   };
@@ -80,4 +81,17 @@ export async function finishRoom(roomId) {
 
 export async function pinRoom(roomId, pinned) {
   await call('libreta_room_pin', { p_room_id: roomId, p_pinned: pinned });
+}
+
+export async function getBallotForTeam(teamId) {
+  const data = await call('libreta_ballot_for_team', { p_team_id: teamId });
+  return data ? fromRoomRow(data) : null;
+}
+
+export async function nominateCandidate(roomId, playerId, selected) {
+  await call('libreta_ballot_nominate', { p_room_id: roomId, p_player_id: playerId, p_selected: selected });
+}
+
+export async function voteBallonDor(roomId, playerId, revision) {
+  await call('libreta_ballot_vote', { p_room_id: roomId, p_player_id: playerId, p_revision: revision });
 }

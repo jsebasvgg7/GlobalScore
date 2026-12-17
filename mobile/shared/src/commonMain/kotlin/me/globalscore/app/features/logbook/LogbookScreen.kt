@@ -293,6 +293,7 @@ internal fun LogbookScreen(
                                         onDelete = { player -> removal = LogbookRemoval(player.name, player = true) { repository.deletePlayer(player.id) } },
                                         onSave = { draft, saved -> runRequest { repository.savePlayer(active.id, draft); saved() } },
                                         onReorder = { ids, saved -> runRequest { repository.reorderPlayers(active.id, ids); saved() } },
+                                        nomination = { player -> LogbookNomination(database, userId, active, player, editable) },
                                         busy = busy, error = error,
                                         onChange = { playerId, counter, delta -> changeCounter(active.id, playerId, counter, delta) },
                                     )
@@ -378,6 +379,7 @@ private fun LogbookPlayers(
     onReorder: (List<String>, () -> Unit) -> Unit,
     onChange: (String?, LogbookCounter, Int) -> Unit,
     busy: Boolean, error: String?,
+    nomination: @Composable (LogbookPlayer) -> Unit,
 ) {
     val playersById = team.players.associateBy { it.id }
     val savedOrder = team.players.map { it.id }
@@ -433,7 +435,7 @@ private fun LogbookPlayers(
             ) { Text("×", Modifier.semantics { contentDescription = "Cancelar orden" }, color = MaterialTheme.colorScheme.error, fontSize = 24.sp) }
         } else {
             Box(Modifier.padding(top = 4.dp)) {
-            LogbookRoster(team, focusedPlayerId, onFocusHandled, editable, countersEnabled, onChange) { player ->
+            LogbookRoster(team, focusedPlayerId, onFocusHandled, editable, countersEnabled, onChange, nomination) { player ->
                 clearName = null
                 editor = LogbookPlayerDraft(
                     player.id, player.name, player.position, (player.shirt ?: freeShirt)?.toString().orEmpty(),

@@ -1,6 +1,6 @@
-import { useState, useCallback, useMemo, useRef } from 'react';
+import { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import * as service from '../services';
-import { compareTeams, roomErrorMessage } from '../utils/room.utils';
+import { compareRoom, roomErrorMessage } from '../utils/room.utils';
 
 const COMPARABLE_STATUSES = ['active', 'finished'];
 
@@ -15,9 +15,11 @@ export function useRoom(currentUser) {
   const [error, setError] = useState(null);
   const requestRef = useRef(0);
   const listedRef = useRef(false);
+  const busyRef = useRef(false);
 
   const fetchRoom = useCallback(async (id) => {
     const request = ++requestRef.current;
+    busyRef.current = true;
     setLoading(true);
     setError(null);
     try {
@@ -29,11 +31,13 @@ export function useRoom(currentUser) {
       if (request === requestRef.current) setError(messageOf(e, 'No se pudo cargar la sala'));
       return null;
     } finally {
-      if (request === requestRef.current) setLoading(false);
+      if (request === requestRef.current) { busyRef.current = false; setLoading(false); }
     }
   }, []);
 
   const act = useCallback(async (request, fallback) => {
+    busyRef.current = true;
+    requestRef.current += 1;
     setLoading(true);
     setError(null);
     try {
@@ -43,6 +47,7 @@ export function useRoom(currentUser) {
       setError(messageOf(e, fallback));
       return null;
     } finally {
+      busyRef.current = false;
       setLoading(false);
     }
   }, []);
@@ -66,6 +71,31 @@ export function useRoom(currentUser) {
     () => (roomId ? fetchRoom(roomId) : Promise.resolve(null)),
     [roomId, fetchRoom]
   );
+
+  useEffect(() => {
+    if (!roomId || !['waiting', 'active'].includes(room?.status)) return;
+    let stopped = false;
+    let timer;
+    const sync = async () => {
+      if (!document.hidden && !busyRef.current) {
+        const version = requestRef.current;
+        try {
+          const fresh = await service.getRoom(roomId);
+          if (!stopped && !busyRef.current && version === requestRef.current) {
+            setRoom(fresh);
+            setError((value) => value === 'No se pudo sincronizar la sala.' ? null : value);
+          }
+        } catch {
+          if (!stopped && !busyRef.current && version === requestRef.current) {
+            setError((value) => value ?? 'No se pudo sincronizar la sala.');
+          }
+        }
+      }
+      if (!stopped) timer = setTimeout(sync, 2500);
+    };
+    timer = setTimeout(sync, 2500);
+    return () => { stopped = true; clearTimeout(timer); };
+  }, [roomId, room?.status]);
 
   const refreshList = useCallback(async () => {
     try {
@@ -130,6 +160,16 @@ export function useRoom(currentUser) {
     [roomId, act, fetchRoom, refreshList]
   );
 
+  const vote = useCallback(async (playerId, revision) => {
+    if (!roomId) return false;
+    const done = await act(async () => {
+      await service.voteBallonDor(roomId, playerId, revision);
+      return true;
+    }, 'No se pudo confirmar el voto');
+    if (done) await fetchRoom(roomId);
+    return Boolean(done);
+  }, [roomId, act, fetchRoom]);
+
   const members = room?.members ?? [];
   const me = members.find((member) => member.userId === userId) ?? null;
   const rival = members.find((member) => member.userId !== userId) ?? null;
@@ -138,7 +178,7 @@ export function useRoom(currentUser) {
     if (!room || !COMPARABLE_STATUSES.includes(room.status)) return null;
     const [first, second] = room.members;
     if (!first?.team || !second?.team) return null;
-    return compareTeams(first.team, second.team);
+    return compareRoom(room);
   }, [room]);
 
   const standings = useMemo(() => {
@@ -168,6 +208,7 @@ export function useRoom(currentUser) {
     cancel,
     finish,
     pin,
+    vote,
     clearError: () => setError(null),
   };
 }

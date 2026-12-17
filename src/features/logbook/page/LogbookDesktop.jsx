@@ -19,6 +19,7 @@ function sortPlayers(players) {
 }
 
 export default function LogbookDesktop({
+  ballot,
   teams,
   activeTeam,
   stats,
@@ -87,6 +88,7 @@ export default function LogbookDesktop({
           </button>
         </div>
 
+        {ballot?.error && <p role="alert">{ballot.error} <button type="button" onClick={ballot.reload}>Reintentar</button></p>}
         {error && (
           <div className="lgd-banner" role="alert">
             <span>{error}</span>
@@ -213,6 +215,7 @@ export default function LogbookDesktop({
                 key={player.id}
                 rank={index + 1}
                 player={player}
+                ballot={ballot}
                 onAdjust={onAdjustPlayer}
                 onRemove={onRemovePlayer}
               />

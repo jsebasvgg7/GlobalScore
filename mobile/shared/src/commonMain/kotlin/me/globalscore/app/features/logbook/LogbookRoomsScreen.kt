@@ -33,6 +33,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
+import globalscore.shared.generated.resources.Res
+import globalscore.shared.generated.resources.logbook_roster_football
+import org.jetbrains.compose.resources.painterResource
 import io.github.jan.supabase.SupabaseClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -127,8 +130,32 @@ internal fun LogbookRoomsScreen(
         }
     }
 
+    LaunchedEffect(repository, roomId, lifecycleState) {
+        val id = roomId ?: return@LaunchedEffect
+        if (!lifecycleState.isAtLeast(Lifecycle.State.RESUMED)) return@LaunchedEffect
+        while (true) {
+            delay(2500)
+            val previous = room
+            if (previous?.id != id || busy) continue
+            if (!logbookRoomIsOngoing(previous.status)) break
+            try {
+                val fresh = repository.get(id)
+                if (!busy && roomId == id && room === previous) {
+                    room = fresh
+                    if (error == "No se pudo sincronizar la sala.") error = null
+                    if (fresh.status != previous.status || fresh.ballot.winnerUserId != previous.ballot.winnerUserId) onRoomsChanged()
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (!busy && roomId == id && error == null) error = "No se pudo sincronizar la sala."
+            }
+        }
+    }
+
     if (error != null) RefreshNotice(error.orEmpty(), busy, ::refresh)
     var roomSection by rememberSaveable(userId, roomId) { mutableStateOf(LogbookRoomSection.Data) }
+    var showBallot by rememberSaveable(userId, roomId) { mutableStateOf(false) }
     val current = room
     val own = current?.let { logbookRoomMember(it, userId, LogbookRoomSide.Mine) }
     val rival = current?.let { logbookRoomMember(it, userId, LogbookRoomSide.Rival) }
@@ -176,10 +203,22 @@ internal fun LogbookRoomsScreen(
                     Column(Modifier.padding(horizontal = 20.dp)) {
                         if (comparison) {
                             Spacer(Modifier.height(12.dp))
-                            LogbookTabs(
-                                listOf(LogbookRoomSection.Data to "Datos", LogbookRoomSection.Goals to "Goles", LogbookRoomSection.Stats to "Stats"),
-                                roomSection, !busy,
-                            ) { roomSection = it }
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                LogbookTabs(
+                                    listOf(LogbookRoomSection.Data to "Datos", LogbookRoomSection.Goals to "Goles", LogbookRoomSection.Stats to "Stats"),
+                                    roomSection, !busy, Modifier.weight(1f),
+                                ) { roomSection = it; showBallot = false }
+                                FilledTonalIconToggleButton(
+                                    checked = showBallot, onCheckedChange = { showBallot = it }, enabled = !busy,
+                                    colors = IconButtonDefaults.filledTonalIconToggleButtonColors(
+                                        containerColor = colors.surfaceVariant, contentColor = colors.primary,
+                                        checkedContainerColor = colors.primary, checkedContentColor = colors.onPrimary,
+                                        disabledContainerColor = colors.surfaceVariant, disabledContentColor = colors.primary,
+                                    ),
+                                ) {
+                                    Icon(painterResource(Res.drawable.logbook_roster_football), "Balón de Oro", Modifier.size(22.dp))
+                                }
+                            }
                         } else {
                             Spacer(Modifier.height(4.dp))
                             Spacer(Modifier.height(12.dp))
@@ -295,7 +334,17 @@ internal fun LogbookRoomsScreen(
                             }
                             "active", "finished" -> {
                                 item {
-                                    Box(Modifier.padding(horizontal = 20.dp)) { LogbookRoomCard(current, userId, roomSection) }
+                                    if (showBallot) {
+                                        LogbookBallonDor(current, userId, busy, onVote = { playerId, revision ->
+                                            request {
+                                                repository.vote(current.id, playerId, revision)
+                                                room = repository.get(current.id)
+                                                onRoomsChanged()
+                                            }
+                                        })
+                                    } else {
+                                        Box(Modifier.padding(horizontal = 20.dp)) { LogbookRoomCard(current, userId, roomSection) }
+                                    }
                                     if (current.status == "finished") {
                                         val complete = current.members.size == 2 && current.members.all { current.finalPoints(it.id) != null }
                                         Text(
@@ -395,5 +444,5 @@ private fun roomError(failure: Exception): String {
         "Sin acceso a la sala", "La sala ya terminó", "La sala no está en juego",
         "Faltan equipos en la sala", "Solo puedes marcar salas en curso",
         "Ya tienes otra sala marcada. Quita su estrella primero",
-    ).firstOrNull { it in detail } ?: "No se pudo completar la operación. Inténtalo de nuevo."
+    ).firstOrNull { it in detail } ?: logbookBallotError(failure)
 }

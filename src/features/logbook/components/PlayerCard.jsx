@@ -1,3 +1,4 @@
+import BallotNomination from './room/BallotNomination';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Trash2 } from 'lucide-react';
 import VerticalCounter from './VerticalCounter';
@@ -11,7 +12,7 @@ const COUNTERS = [
 
 const CONFIRM_WINDOW_MS = 3000;
 
-export default function PlayerCard({ player, onAdjust, onRemove }) {
+export default function PlayerCard({ player, onAdjust, onRemove, ballot }) {
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const timer = useRef(null);
@@ -58,6 +59,7 @@ export default function PlayerCard({ player, onAdjust, onRemove }) {
             </span>
           )}
         </button>
+        <BallotNomination ballot={ballot} player={player} />
         {open && (
           <button
             type="button"

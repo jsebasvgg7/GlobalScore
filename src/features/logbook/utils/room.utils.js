@@ -1,4 +1,4 @@
-import { getTeamStats } from './logbook.utils';
+import { getTeamStats } from './logbook.utils.js';
 
 const TEAM_COUNT_KEYS = ['wins', 'draws', 'losses', 'goalsAgainst', 'opponentOwnGoals', 'archivedGoals'];
 
@@ -89,6 +89,11 @@ export function compareTeams(a, b) {
 }
 
 const KNOWN_ROOM_ERRORS = [
+  'El Balón de Oro ya fue coronado',
+  'Ya tienes cinco candidatos',
+  'Jugador no válido',
+  'Los candidatos cambiaron. Actualiza la sala',
+  'Ambos deben elegir cinco candidatos',
   'Usuario no encontrado',
   'Equipo no válido',
   'El equipo ya está en una sala activa',
@@ -124,4 +129,18 @@ export const isRoomOngoing = (room) => room.status === 'waiting' || room.status 
 export function pickCurrentRoom(rooms) {
   const ongoing = (rooms ?? []).filter(isRoomOngoing);
   return ongoing.find((room) => room.pinned) ?? ongoing[0] ?? null;
+}
+
+export function compareRoom(room) {
+  const [a, b] = room.members;
+  const comparison = compareTeams(a.team, b.team);
+  if (room.status === 'finished' && room.finalPoints) {
+    comparison.points = { a: room.finalPoints[a.userId], b: room.finalPoints[b.userId] };
+  } else {
+    const owner = room.ballonDor?.winner?.user_id;
+    if (owner === a.userId) comparison.points.a += 1;
+    if (owner === b.userId) comparison.points.b += 1;
+  }
+  comparison.winner = duel(comparison.points.a, comparison.points.b);
+  return comparison;
 }

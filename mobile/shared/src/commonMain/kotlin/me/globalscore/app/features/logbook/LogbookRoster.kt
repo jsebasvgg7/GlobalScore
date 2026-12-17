@@ -54,6 +54,7 @@ private const val pageSize = 11
 internal fun LogbookRoster(
     team: LogbookTeam, focusedId: String?, onFocusHandled: (String) -> Unit,
     editable: Boolean, countersEnabled: Boolean, onChange: (String?, LogbookCounter, Int) -> Unit,
+    nomination: @Composable (LogbookPlayer) -> Unit = {},
     onEdit: (LogbookPlayer) -> Unit,
 ) {
     val players = team.players
@@ -115,6 +116,9 @@ internal fun LogbookRoster(
                                 }
                             }
                         }
+                    }
+                    if (player != null) {
+                        Box(Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 4.dp)) { nomination(player) }
                     }
                     Surface(
                         Modifier.padding(start = 14.dp).width(30.dp).height(57.dp),
@@ -226,7 +230,7 @@ private fun positionIcon(position: String?) = when (position) {
 }
 
 @Composable
-private fun PositionIcons(selected: String?, onSelect: ((String) -> Unit)? = null, enabled: Boolean = true, large: Boolean = false) {
+internal fun PositionIcons(selected: String?, onSelect: ((String) -> Unit)? = null, enabled: Boolean = true, large: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         DoubleArrow(false)

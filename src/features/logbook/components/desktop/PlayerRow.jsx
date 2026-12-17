@@ -1,10 +1,11 @@
+import BallotNomination from '../room/BallotNomination';
 import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import Stepper from './Stepper';
 
 const CONFIRM_WINDOW_MS = 3000;
 
-export default function PlayerRow({ rank, player, onAdjust, onRemove }) {
+export default function PlayerRow({ rank, player, onAdjust, onRemove, ballot }) {
   const [confirming, setConfirming] = useState(false);
   const timer = useRef(null);
 
@@ -24,7 +25,7 @@ export default function PlayerRow({ rank, player, onAdjust, onRemove }) {
   return (
     <div className={`lgd-row${rank === 1 && player.goals > 0 ? ' lgd-row--top' : ''}`}>
       <span className="lgd-rank">{rank}</span>
-      <span className="lgd-player-name">{player.name}</span>
+      <span className="lgd-player-name">{player.name}<BallotNomination ballot={ballot} player={player} /></span>
       <span className="lgd-player-pos">{player.position}</span>
       <Stepper
         value={player.goals}

@@ -4,6 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, RefreshCw } from 'lucide-react';
 import { useRoom } from '../hooks/useRoom';
 import { useCurrentRoom } from '../hooks/useCurrentRoom';
+import { LogbookBallIcon } from '../components/room/BallotNomination';
+import RoomBallonDor from '../components/room/RoomBallonDor';
 import RoomTable from '../components/room/RoomTable';
 import RoomWaiting from '../components/room/RoomWaiting';
 import RoomResult from '../components/room/RoomResult';
@@ -30,8 +32,10 @@ export default function RoomPage({ currentUser, roomId }) {
     cancel,
     finish,
     pin,
+    vote,
   } = useRoom(currentUser);
   const { pinnedId, reload: reloadPinned } = useCurrentRoom();
+  const [showBallot, setShowBallot] = useState(false);
   const [confirming, setConfirming] = useState(null);
   const timer = useRef(null);
 
@@ -100,7 +104,10 @@ export default function RoomPage({ currentUser, roomId }) {
 
         {isFinished && <RoomResult room={room} userId={currentUser?.id} me={me} rival={rival} />}
 
-        {comparison && <RoomTable code={room.code} standings={standings} comparison={comparison} />}
+        {comparison && <>
+          <button type="button" className="lgr-ballot-nav" aria-label="Balón de Oro" aria-pressed={showBallot} onClick={() => setShowBallot((value) => !value)}><LogbookBallIcon size={22} /></button>
+          {showBallot ? <RoomBallonDor key={room.id} room={room} userId={currentUser?.id} busy={loading} onVote={vote} /> : <RoomTable code={room.code} standings={standings} comparison={comparison} />}
+        </>}
 
         {status === 'cancelled' && (
           <p className="lgr-page__msg">

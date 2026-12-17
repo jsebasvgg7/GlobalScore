@@ -12,6 +12,22 @@ import me.globalscore.app.features.profile.text
 internal class LogbookRoomRepository(private val client: SupabaseClient) {
     suspend fun list(): List<JsonObject> = client.postgrest.rpc("libreta_room_list").decodeList<JsonObject>()
 
+    suspend fun ballotForTeam(teamId: String): LogbookRoom? =
+        client.postgrest.rpc("libreta_ballot_for_team", buildJsonObject { put("p_team_id", teamId) })
+            .decodeAs<JsonObject?>()?.let(::LogbookRoom)
+
+    suspend fun nominate(id: String, playerId: String, selected: Boolean) {
+        client.postgrest.rpc("libreta_ballot_nominate", buildJsonObject {
+            put("p_room_id", id); put("p_player_id", playerId); put("p_selected", selected)
+        })
+    }
+
+    suspend fun vote(id: String, playerId: String, revision: Int) {
+        client.postgrest.rpc("libreta_ballot_vote", buildJsonObject {
+            put("p_room_id", id); put("p_player_id", playerId); put("p_revision", revision)
+        })
+    }
+
     suspend fun pinned(): LogbookPinnedRoom? = logbookPinnedRoom(list())
 
     suspend fun get(id: String): LogbookRoom = LogbookRoom(
@@ -49,6 +65,8 @@ internal class LogbookRoomRepository(private val client: SupabaseClient) {
 }
 
 internal class LogbookRoom(private val row: JsonObject) {
+    val id = row.text("id").orEmpty()
+    val ballot = LogbookBallot(row["ballon_dor"] as? JsonObject)
     val code = row.text("code").orEmpty()
     val status = row.text("status").orEmpty()
     val fromZero = row.text("from_zero") == "true"

@@ -5,6 +5,7 @@ import { useLogbook } from '../hooks/useLogbook';
 import { useCurrentRoom } from '../hooks/useCurrentRoom';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { getTopScorer } from '../utils/logbook.utils';
+import { useBallotCandidates } from '../hooks/useBallotCandidates';
 import TeamSelector from '../components/TeamSelector';
 import TeamForm from '../components/TeamForm';
 import SeasonSummary from '../components/SeasonSummary';
@@ -38,6 +39,7 @@ export default function LogbookPage({ currentUser }) {
     reorderPlayers,
   } = useLogbook(currentUser);
 
+  const ballot = useBallotCandidates(activeTeam);
   const isMobile = useIsMobile();
   const navigate = useNavigate();
   const { path: currentRoomPath } = useCurrentRoom();
@@ -80,6 +82,7 @@ export default function LogbookPage({ currentUser }) {
   if (!isMobile) {
     return (
       <LogbookDesktop
+        ballot={ballot}
         teams={teams}
         activeTeam={activeTeam}
         stats={stats}
@@ -114,6 +117,7 @@ export default function LogbookPage({ currentUser }) {
         )}
       </header>
 
+      {ballot.error && <p role="alert">{ballot.error} <button type="button" onClick={ballot.reload}>Reintentar</button></p>}
       {error && (
         <div className="lg-banner" role="alert">
           <span>{error}</span>
@@ -178,6 +182,7 @@ export default function LogbookPage({ currentUser }) {
                   <PlayerCard
                     key={player.id}
                     player={player}
+                    ballot={ballot}
                     onAdjust={adjustPlayerCounter}
                     onRemove={removePlayer}
                   />

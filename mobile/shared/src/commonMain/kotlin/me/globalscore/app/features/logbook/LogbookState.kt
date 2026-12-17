@@ -110,7 +110,8 @@ internal fun logbookRoomStandings(room: LogbookRoom): List<LogbookRoomStanding> 
     val values = sides[0].comparison().zip(sides[1].comparison())
     val scores = sides.mapIndexed { index, side ->
         val points = if (room.status == "finished") room.finalPoints(side.member.id) else {
-            if (index == 0) values.count { it.first > it.second } else values.count { it.second > it.first }
+            (if (index == 0) values.count { it.first > it.second } else values.count { it.second > it.first }) +
+                if (room.ballot.winnerUserId == side.member.id) 1 else 0
         }
         side to points
     }.sortedByDescending { it.second }
