@@ -33,6 +33,7 @@ import "./styles/layout.css";
 import PlusPage from './features/plus/PlusPage';
 import LegalPage from './features/legal/LegalPage';
 import Footer from './shared/layout/Footer';
+import SearchMetadata from './shared/routing/SearchMetadata';
 
 const AdminPage = lazy(() => import('@/features/admin/page/AdminPage'));
 const PlusActivationPreview = import.meta.env.DEV
@@ -42,6 +43,7 @@ const PlusActivationPreview = import.meta.env.DEV
 export default function App() {
   return (
     <BrowserRouter>
+      <SearchMetadata />
       <Routes>
         {import.meta.env.DEV && <Route path="/preview/plus-activation" element={
           <Suspense fallback={<PageLoader />}><PlusActivationPreview /></Suspense>

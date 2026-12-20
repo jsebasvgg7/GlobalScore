@@ -7,6 +7,7 @@ supabase/functions/.env.*
 .vscode
 *.log
 *.txt
+!/public/robots.txt
 doc/
 /mobile/androidApp/release/
 .gradle/

@@ -5,6 +5,8 @@ import { Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { supabase } from '@/shared/services/supabase/client';
 import "./Auth.css";
 
+import { homeDescription } from '@/shared/homeSearchContent';
+
 let _welcomeDone = false;
 
 export function resetWelcome() { _welcomeDone = false; }
@@ -235,8 +237,7 @@ function WelcomeScreen({ onContinue }) {
       <div className="welcome-body">
         <h1 className="welcome-title">Globalscore</h1>
         <p className="welcome-subtitle">
-          Predice tus partidos favoritos,<br />
-          compite y escala en el ranking.
+          {homeDescription}
         </p>
         <button
           className={`welcome-enter-btn ${waveUp ? "btn-exiting" : ""}`}
@@ -297,9 +298,7 @@ export default function LoginPage() {
           </div>
           <div className="auth-side-divider" />
           <div className="auth-side-desc">
-            Compite con amigos,<br />
-            predice resultados<br />
-            y escala en el ranking.
+            {homeDescription}
           </div>
           <div className="auth-side-version">v2.0 · 2025–2026</div>
         </div>

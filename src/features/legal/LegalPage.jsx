@@ -8,10 +8,7 @@ export default function LegalPage() {
   const { document: slug } = useParams();
   const document = Object.hasOwn(legalDocuments, slug) ? legalDocuments[slug] : null;
   useEffect(() => {
-    const previousTitle = window.document.title;
-    window.document.title = `${document?.title || 'Información legal'} · GlobalScore`;
     window.scrollTo(0, 0);
-    return () => { window.document.title = previousTitle; };
   }, [document]);
   return <main className="legal-page" id="legal-main">
     <header className="legal-page-header">
