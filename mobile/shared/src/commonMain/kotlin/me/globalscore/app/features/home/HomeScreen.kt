@@ -123,10 +123,10 @@ private val CardShape = RoundedCornerShape(13.dp)
 private val FloatingNavHeight = 58.dp
 
 private val tabs = listOf(
-    "Inicio" to Res.drawable.nav_home,
-    "Ranking" to Res.drawable.huge_ranking,
-    "Estadísticas" to Res.drawable.huge_analytics_01,
-    "Perfil" to Res.drawable.huge_user,
+    Triple("Inicio", "Inicio", Res.drawable.nav_home),
+    Triple("Ranking", "Rank", Res.drawable.huge_ranking),
+    Triple("Estadísticas", "Stats", Res.drawable.huge_analytics_01),
+    Triple("Perfil", "Perfil", Res.drawable.huge_user),
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -483,7 +483,6 @@ internal fun HomeScreen(
             )
         }
         if (screen == "Juegos" && kopaEntry != null && !signingOut) {
-            ApplyStatusBarTheme(dark = false)
             key(authId) {
                 kopaEntry(database, authId, KopaHostActions(
                     exit = { screen = "Inicio" },
@@ -499,12 +498,14 @@ internal fun HomeScreen(
                         RemoteImage(dashboard?.avatar, modifier, ContentScale.Crop, fallback)
                     },
                     navigation = {
-                        MaterialTheme(colorScheme = lightColorScheme(primary = Violet, surface = Color.White), typography = typography) {
+                        MaterialTheme(colorScheme = palette, typography = typography) {
                             NavigationBar("Juegos", onTab = {
                                 if (it == "Perfil") openProfile() else screen = it
                             }, hasKopa = true, modifier = Modifier)
                         }
                     },
+                    darkTheme = dark,
+                    statusBar = { ApplyStatusBarTheme(it) },
                 ))
             }
             return@MaterialTheme
@@ -809,8 +810,11 @@ private fun HomeHeader(
 @Composable
 private fun NavigationBar(screen: String, onTab: (String) -> Unit, hasKopa: Boolean, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
-    val destinations = tabs + ((if (hasKopa) "Juegos" else "Partidos") to Res.drawable.huge_football)
-    val labels = listOf("Inicio", "Rank", "Stats", "Perfil", "Juegos")
+    val destinations = buildList {
+        addAll(tabs)
+        if (hasKopa) add(2, Triple("Juegos", "Juegos", Res.drawable.huge_football))
+        else add(Triple("Partidos", "Partidos", Res.drawable.huge_football))
+    }
     val activeScreen = if (hasKopa && screen == "Partidos") "Inicio" else screen
     val selectedIndex = destinations.indexOfFirst { it.first == activeScreen }.coerceAtLeast(0)
     val indicatorPosition by animateFloatAsState(selectedIndex.toFloat(), tween(320, easing = FastOutSlowInEasing))
@@ -827,24 +831,24 @@ private fun NavigationBar(screen: String, onTab: (String) -> Unit, hasKopa: Bool
         Box(Modifier.offset(x = (unitWidth + 2.dp) * indicatorPosition)
             .width(unitWidth * 2.2f).fillMaxHeight().background(colors.primary, CircleShape))
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-            destinations.forEachIndexed { index, (destination, icon) ->
+            destinations.forEach { (destination, label, icon) ->
                 val selected = activeScreen == destination
-                val tint by animateColorAsState(if (selected) Color.White else colors.primary, tween(320))
+                val tint by animateColorAsState(if (selected) colors.onPrimary else colors.primary, tween(320))
                 val weight by animateFloatAsState(if (selected) 2.2f else 1f, tween(320, easing = FastOutSlowInEasing))
                 Row(
                     Modifier.weight(weight).fillMaxHeight()
                         .clip(CircleShape)
                         .semantics { this.selected = selected }
-                        .clickable(role = androidx.compose.ui.semantics.Role.Tab, onClickLabel = labels[index]) {
+                        .clickable(role = androidx.compose.ui.semantics.Role.Tab, onClickLabel = label) {
                             onTab(destination)
                         },
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(painterResource(icon), labels[index], Modifier.size(23.dp), tint = tint)
+                    Icon(painterResource(icon), label, Modifier.size(23.dp), tint = tint)
                     AnimatedVisibility(selected, enter = fadeIn(tween(240)) + expandHorizontally(tween(320)),
                         exit = fadeOut(tween(120)) + shrinkHorizontally(tween(320))) {
-                        Text(labels[index], modifier = Modifier.padding(start = 5.dp), color = tint, fontSize = 13.sp, maxLines = 1)
+                        Text(label, modifier = Modifier.padding(start = 5.dp), color = tint, fontSize = 13.sp, maxLines = 1)
                     }
                 }
             }

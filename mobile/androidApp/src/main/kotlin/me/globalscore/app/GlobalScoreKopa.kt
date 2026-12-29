@@ -52,5 +52,5 @@ internal fun GlobalScoreKopa(database: SupabaseClient, owner: String, host: Kopa
         }
     }
     KopaApp(environment = null, controller = controller, cloud = cloud, onExitHost = host.exit, hostNavigation = host.navigation,
-        hostHeader = host.header, hostAvatar = host.avatar)
+        hostHeader = host.header, hostAvatar = host.avatar, hostDarkTheme = host.darkTheme, hostStatusBar = host.statusBar)
 }

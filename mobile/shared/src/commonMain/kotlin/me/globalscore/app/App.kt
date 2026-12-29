@@ -28,6 +28,8 @@ class KopaHostActions(
     val header: @Composable (() -> Unit) -> Unit,
     val avatar: @Composable (Modifier, @Composable () -> Unit) -> Unit,
     val navigation: @Composable () -> Unit,
+    val darkTheme: Boolean,
+    val statusBar: @Composable (Boolean) -> Unit,
 )
 
 typealias KopaEntry = @Composable (SupabaseClient, String, KopaHostActions) -> Unit

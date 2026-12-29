@@ -48,6 +48,8 @@ fun KopaApp(
     hostNavigation: (@Composable () -> Unit)? = null,
     hostHeader: (@Composable (() -> Unit) -> Unit)? = null,
     hostAvatar: (@Composable (Modifier, @Composable () -> Unit) -> Unit)? = null,
+    hostDarkTheme: Boolean = false,
+    hostStatusBar: (@Composable (Boolean) -> Unit)? = null,
 ) {
     val catalog by produceState<KopaCatalog?>(null) {
         value = try { KopaCatalog.load() }
@@ -86,17 +88,25 @@ fun KopaApp(
         onExitHost?.invoke()
     }
     val dockIndicator = remember(cloud.identity?.id, controller.season?.careerId) { Animatable(-1f) }
+    val showHostedHome = onExitHost != null && (destination == "home" || !cloud.initialized || !controller.ready)
+    val darkHome = showHostedHome && hostDarkTheme
+    val colors = if (darkHome) MaterialTheme.colorScheme else lightColorScheme(
+        primary = Purple, onPrimary = Color.White, background = Color.White,
+        surface = Color.White, onSurface = Purple, outline = Edge,
+    )
+    hostStatusBar?.invoke(darkHome)
     CompositionLocalProvider(LocalCareerDockIndicator provides dockIndicator, LocalKopaTrainerAvatar provides hostAvatar) {
-        MaterialTheme(colorScheme = lightColorScheme(primary = Purple, onPrimary = Color.White, background = Color.White, surface = Color.White, onSurface = Purple, outline = Edge), typography = typography) {
+        MaterialTheme(colorScheme = colors, typography = typography) {
             Surface(Modifier.fillMaxSize()) {
                 when {
-                    onExitHost != null && (destination == "home" || !cloud.initialized || !controller.ready) -> KopaHome(
+                    showHostedHome -> KopaHome(
                         controller, cloud, title,
                         onNew = { newOrigin = "home"; destination = "new" },
                         onOpened = { destination = "career" },
                         onProfile = { if (controller.ready && cloud.initialized) openCareerProfile() },
                         hostNavigation = hostNavigation,
                         hostHeader = hostHeader,
+                        dark = darkHome,
                     )
                     cloud.identity == null -> Login(cloud, controller)
                     !controller.ready -> Column(Modifier.safeContentPadding().padding(28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -226,6 +236,7 @@ private fun KopaHome(
     onProfile: (() -> Unit)?,
     hostNavigation: (@Composable () -> Unit)?,
     hostHeader: (@Composable (() -> Unit) -> Unit)?,
+    dark: Boolean = false,
 ) {
     val book = controller.book
     val careers = book.careers
@@ -276,9 +287,9 @@ private fun KopaHome(
             hostHeader = if (hostHeader == null) null else ({ hostHeader(requireNotNull(onProfile)) }),
             preparationStatus = if (!preparing && !checkingCloud) null else ({
                 val failure = cloud.message ?: error
-                if (failure == null) KopaLoadingStatus(if (checkingCloud) "Buscando carreras…" else "Preparando KOPA…")
+                if (failure == null) KopaLoadingStatus(if (checkingCloud) "Buscando carreras…" else "Preparando KOPA…", dark = dark)
                 else {
-                    Text(failure, color = Purple, textAlign = TextAlign.Center)
+                    Text(failure, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center)
                     TextButton(
                         onClick = { if (!cloud.initialized) cloud.retryInitialization() else controller.retry() },
                         enabled = !cloud.busy && !controller.busy,
@@ -289,6 +300,7 @@ private fun KopaHome(
                 controller.openSettings()
             }) else null,
             showNavigation = hostNavigation == null,
+            dark = dark,
         )
         if (hostNavigation != null) Box(Modifier.align(Alignment.BottomCenter)) { hostNavigation() }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).safeContentPadding())

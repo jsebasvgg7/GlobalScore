@@ -44,5 +44,6 @@ internal fun WebKopa(database: SupabaseClient, owner: String, host: KopaHostActi
             controller.setForeground(false)
         }
     }
-    KopaApp(null, controller, cloud, host.exit, host.navigation, host.header, host.avatar)
+    KopaApp(null, controller, cloud, host.exit, host.navigation, host.header, host.avatar,
+        hostDarkTheme = host.darkTheme, hostStatusBar = host.statusBar)
 }

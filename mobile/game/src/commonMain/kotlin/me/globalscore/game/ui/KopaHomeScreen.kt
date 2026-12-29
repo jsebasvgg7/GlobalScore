@@ -74,10 +74,17 @@ fun KopaHomeScreen(
     preparationStatus: (@Composable () -> Unit)? = null,
     reviewSync: (() -> Unit)? = null,
     showNavigation: Boolean = true,
+    dark: Boolean = false,
 ) {
-    BoxWithConstraints(modifier.fillMaxSize().background(Color.White).windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.Center) {
+    val colors = MaterialTheme.colorScheme
+    val background = if (dark) colors.background else Color.White
+    val heading = if (dark) colors.primary else KopaPurple
+    val supporting = if (dark) colors.onSurfaceVariant else KopaSoftPurple
+    val progressTrack = if (dark) colors.surface else Color(0xFFF0ECFF)
+    val progressBorder = if (dark) colors.primary.copy(alpha = .35f) else KopaBorder
+    BoxWithConstraints(modifier.fillMaxSize().background(background).windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.Center) {
         val scale = min(maxWidth.value / 402f, maxHeight.value / 874f)
-        val textStyle = MaterialTheme.typography.bodyLarge.copy(color = KopaSoftPurple, fontSize = (16 * scale).sp, lineHeight = (21 * scale).sp)
+        val textStyle = MaterialTheme.typography.bodyLarge.copy(color = supporting, fontSize = (16 * scale).sp, lineHeight = (21 * scale).sp)
         Box(Modifier.size((402 * scale).dp, (874 * scale).dp)) {
             if (hostHeader == null) {
                 Box(Modifier.offset((20 * scale).dp, (20 * scale).dp).size((61 * scale).dp).background(Brush.verticalGradient(listOf(Color(0xFF4630EE), Color(0xFF8064FF))), CircleShape).border((1.5f * scale).dp, KopaBorder, CircleShape))
@@ -96,12 +103,12 @@ fun KopaHomeScreen(
                     KopaIcon(Res.drawable.kopa_notification, "Notificaciones", Modifier.size((27 * scale).dp))
                 }
             }
-            Text("KOPA", Modifier.offset(y = (120 * scale).dp).fillMaxWidth(), color = KopaPurple, fontFamily = titleFont, fontSize = (76 * scale).sp, lineHeight = (84 * scale).sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
+            Text("KOPA", Modifier.offset(y = (120 * scale).dp).fillMaxWidth(), color = heading, fontFamily = titleFont, fontSize = (76 * scale).sp, lineHeight = (84 * scale).sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
             Text("Kiryx · Objetivos · Partidos · Ascenso", Modifier.offset(y = (220 * scale).dp).fillMaxWidth(), style = textStyle.copy(fontSize = (14 * scale).sp, lineHeight = (18 * scale).sp), textAlign = TextAlign.Center)
             Image(painterResource(Res.drawable.kopa_tactics), null, Modifier.offset((91 * scale).dp, (294 * scale).dp).size((63 * scale).dp, (75 * scale).dp))
             Image(painterResource(Res.drawable.kopa_kiryx), "Kiryx", Modifier.offset((143 * scale).dp, (310 * scale).dp).size((120 * scale).dp, (127 * scale).dp))
             Image(painterResource(Res.drawable.kopa_ball), null, Modifier.offset((258 * scale).dp, (397 * scale).dp).size((42 * scale).dp, (45 * scale).dp))
-            Text("Modo carrera", Modifier.offset(y = (488 * scale).dp).fillMaxWidth(), color = KopaPurple, fontWeight = FontWeight.Bold, fontSize = (30 * scale).sp, lineHeight = (36 * scale).sp, textAlign = TextAlign.Center)
+            Text("Modo carrera", Modifier.offset(y = (488 * scale).dp).fillMaxWidth(), color = heading, fontWeight = FontWeight.Bold, fontSize = (30 * scale).sp, lineHeight = (36 * scale).sp, textAlign = TextAlign.Center)
             if (preparationStatus != null) {
                 Column(Modifier.offset(y = (537 * scale).dp).fillMaxWidth().padding(horizontal = 24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) { preparationStatus() }
@@ -112,7 +119,7 @@ fun KopaHomeScreen(
                     Box(
                         Modifier.align(Alignment.TopCenter).offset(y = (593 * scale).dp)
                             .size((164 * scale).dp, (8 * scale).dp).clip(CircleShape)
-                            .background(Color(0xFFF0ECFF)).border((.7f * scale).dp, KopaBorder, CircleShape)
+                            .background(progressTrack).border((.7f * scale).dp, progressBorder, CircleShape)
                             .semantics { progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f) }
                     ) {
                         Box(Modifier.fillMaxHeight().fillMaxWidth(progress)

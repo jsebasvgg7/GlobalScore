@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -31,9 +32,13 @@ import kotlin.math.PI
 import kotlin.math.cos
 
 @Composable
-internal fun KopaLoadingStatus(label: String, modifier: Modifier = Modifier, scale: Float = 1f) {
+internal fun KopaLoadingStatus(label: String, modifier: Modifier = Modifier, scale: Float = 1f, dark: Boolean = false) {
+    val colors = MaterialTheme.colorScheme
+    val surface = if (dark) colors.surface else FlowPale
+    val border = if (dark) colors.primary.copy(alpha = .35f) else FlowBorder
+    val tint = if (dark) colors.primary else FlowPurple
     Row(
-        modifier.background(FlowPale, CircleShape).border(scale.dp, FlowBorder, CircleShape)
+        modifier.background(surface, CircleShape).border(scale.dp, border, CircleShape)
             .semantics(mergeDescendants = true) {
                 liveRegion = LiveRegionMode.Polite
                 progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
@@ -41,8 +46,8 @@ internal fun KopaLoadingStatus(label: String, modifier: Modifier = Modifier, sca
             .padding(horizontal = (12 * scale).dp, vertical = (6 * scale).dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy((8 * scale).dp)
     ) {
-        KopaLoadingDots(scale = scale)
-        Text(label, color = FlowPurple, fontSize = (13 * scale).sp, lineHeight = (16 * scale).sp,
+        KopaLoadingDots(scale = scale, tint = tint)
+        Text(label, color = tint, fontSize = (13 * scale).sp, lineHeight = (16 * scale).sp,
             fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp)
     }
 }
