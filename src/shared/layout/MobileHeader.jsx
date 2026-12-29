@@ -1,7 +1,7 @@
 import { paths, isSectionActive } from '@/shared/routing/paths';
 import { PlusAvatar, PlusName } from '@/shared/ui/PlusProfileStyle';
 import React, { useState, useEffect } from "react";
-import { Bell, Moon, Sun, Trophy, Award, BarChart3, Globe, User2, BookOpen, Shield, History, Notebook, Landmark } from "lucide-react";
+import { Bell, Moon, Sun, Trophy, Award, BarChart3, Globe, User2, BookOpen, Shield, History, Notebook, Landmark, Gamepad2 } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useTheme } from "../../context/ThemeContext";
 import "./MobileHeader.css";
@@ -73,6 +73,10 @@ export default function MobileHeader({ currentUser }) {
               ? <Moon size={17} strokeWidth={2} fill="currentColor" />
               : <Sun size={17} strokeWidth={2} fill="currentColor" />
             }
+          </button>
+
+          <button className="mhd-btn" onClick={() => window.location.assign("/native/?section=juegos")} aria-label="Juegos">
+            <Gamepad2 size={17} strokeWidth={2} />
           </button>
 
           {/* Notifications */}

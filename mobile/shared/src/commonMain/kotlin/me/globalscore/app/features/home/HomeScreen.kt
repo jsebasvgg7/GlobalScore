@@ -77,6 +77,9 @@ import kotlin.time.TimeSource
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Duration.Companion.minutes
 import me.globalscore.app.NativeBackHandler
+import me.globalscore.app.ApplyStatusBarTheme
+import me.globalscore.app.KopaHostActions
+import me.globalscore.app.LocalKopaEntry
 import me.globalscore.app.LocalPushInvitation
 import me.globalscore.app.features.logbook.LogbookScreen
 import me.globalscore.app.features.matches.Match
@@ -136,6 +139,7 @@ internal fun HomeScreen(
     pushDestination: String?, onPushOpened: () -> Unit,
     syncPush: (suspend () -> Unit)?,
 ) {
+    val kopaEntry = LocalKopaEntry.current
     val repository = remember(database) { MatchRepository(database) }
     var dashboard by remember(authId) { mutableStateOf<MatchDashboard?>(null) }
     val scope = rememberCoroutineScope()
@@ -408,6 +412,7 @@ internal fun HomeScreen(
             "ranking" -> "Ranking"
             "stats" -> "Estadísticas"
             "leagues" -> "Ligas"
+            "games" -> if (kopaEntry != null) "Juegos" else "Inicio"
             "awards" -> "Premios"
             null -> return@LaunchedEffect
             else -> "Inicio"
@@ -476,6 +481,33 @@ internal fun HomeScreen(
                     screen = "Partidos"
                 },
             )
+        }
+        if (screen == "Juegos" && kopaEntry != null && !signingOut) {
+            ApplyStatusBarTheme(dark = false)
+            key(authId) {
+                kopaEntry(database, authId, KopaHostActions(
+                    exit = { screen = "Inicio" },
+                    header = { onKopaProfile ->
+                        MaterialTheme(colorScheme = palette, typography = typography) {
+                            Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                                HomeHeader(dashboard?.name ?: "GlobalScore", dashboard?.avatar, identityStyle,
+                                    openPlus, openNotifications, onKopaProfile)
+                            }
+                        }
+                    },
+                    avatar = { modifier, fallback ->
+                        RemoteImage(dashboard?.avatar, modifier, ContentScale.Crop, fallback)
+                    },
+                    navigation = {
+                        MaterialTheme(colorScheme = lightColorScheme(primary = Violet, surface = Color.White), typography = typography) {
+                            NavigationBar("Juegos", onTab = {
+                                if (it == "Perfil") openProfile() else screen = it
+                            }, hasKopa = true, modifier = Modifier)
+                        }
+                    },
+                ))
+            }
+            return@MaterialTheme
         }
         if (resumeLoading || (dashboard == null && !loadFailed)) {
             TrophyLoading(dark, loadingStartedAt)
@@ -722,9 +754,13 @@ internal fun HomeScreen(
                 NavigationBar(
                     when (screen) { "Historial de rankings" -> "Ranking"; "Plus" -> "Perfil"; else -> screen },
                     onTab = {
-                        if (it == "Perfil") openProfile() else screen = it
+                        when (it) {
+                            "Perfil" -> openProfile()
+                            "Partidos" -> openMatches(null)
+                            else -> screen = it
+                        }
                     },
-                    onBall = { openMatches(null) },
+                    hasKopa = kopaEntry != null,
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
             }
@@ -771,11 +807,12 @@ private fun HomeHeader(
 }
 
 @Composable
-private fun NavigationBar(screen: String, onTab: (String) -> Unit, onBall: () -> Unit, modifier: Modifier) {
+private fun NavigationBar(screen: String, onTab: (String) -> Unit, hasKopa: Boolean, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
-    val destinations = tabs + ("Partidos" to Res.drawable.huge_football)
+    val destinations = tabs + ((if (hasKopa) "Juegos" else "Partidos") to Res.drawable.huge_football)
     val labels = listOf("Inicio", "Rank", "Stats", "Perfil", "Juegos")
-    val selectedIndex = destinations.indexOfFirst { it.first == screen }.coerceAtLeast(0)
+    val activeScreen = if (hasKopa && screen == "Partidos") "Inicio" else screen
+    val selectedIndex = destinations.indexOfFirst { it.first == activeScreen }.coerceAtLeast(0)
     val indicatorPosition by animateFloatAsState(selectedIndex.toFloat(), tween(320, easing = FastOutSlowInEasing))
     BoxWithConstraints(
         modifier = modifier.widthIn(max = 560.dp).fillMaxWidth()
@@ -791,7 +828,7 @@ private fun NavigationBar(screen: String, onTab: (String) -> Unit, onBall: () ->
             .width(unitWidth * 2.2f).fillMaxHeight().background(colors.primary, CircleShape))
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
             destinations.forEachIndexed { index, (destination, icon) ->
-                val selected = screen == destination
+                val selected = activeScreen == destination
                 val tint by animateColorAsState(if (selected) Color.White else colors.primary, tween(320))
                 val weight by animateFloatAsState(if (selected) 2.2f else 1f, tween(320, easing = FastOutSlowInEasing))
                 Row(
@@ -799,7 +836,7 @@ private fun NavigationBar(screen: String, onTab: (String) -> Unit, onBall: () ->
                         .clip(CircleShape)
                         .semantics { this.selected = selected }
                         .clickable(role = androidx.compose.ui.semantics.Role.Tab, onClickLabel = labels[index]) {
-                            if (destination == "Partidos") onBall() else onTab(destination)
+                            onTab(destination)
                         },
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,

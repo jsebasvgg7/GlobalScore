@@ -32,3 +32,6 @@ AGENTS.md
 /desktop.ini
 
 /src - Acceso directo.lnk
+
+mobile/gameSandbox/release/
+supabase/.temp/

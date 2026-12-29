@@ -3,10 +3,11 @@
 // Optimizado + Offline fallback real
 // ============================================
 
-const CACHE_VERSION = 'globalscore-v6';
+const CACHE_VERSION = 'globalscore-v7';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DYNAMIC_CACHE = `${CACHE_VERSION}-dynamic`;
 const IMAGE_CACHE = `${CACHE_VERSION}-images`;
+const NATIVE_CACHE = `${CACHE_VERSION}-native`;
 
 const STATIC_ASSETS = [
   '/',
@@ -54,7 +55,7 @@ self.addEventListener('activate', event => {
       Promise.all(
         names
           .filter(n =>
-            ![STATIC_CACHE, DYNAMIC_CACHE, IMAGE_CACHE].includes(n)
+            ![STATIC_CACHE, DYNAMIC_CACHE, IMAGE_CACHE, NATIVE_CACHE].includes(n)
           )
           .map(n => caches.delete(n))
       )
@@ -75,6 +76,11 @@ self.addEventListener('fetch', event => {
   // ❌ Supabase siempre online
   if (url.hostname.includes('supabase.co')) {
     event.respondWith(fetch(req));
+    return;
+  }
+
+  if (url.origin === self.location.origin && url.pathname.startsWith('/native/')) {
+    event.respondWith(networkFirst(req, NATIVE_CACHE));
     return;
   }
 

@@ -14,6 +14,10 @@ kotlin {
 dependencies {
     coreLibraryDesugaring(libs.android.desugar)
     implementation(project(":shared"))
+    implementation(project(":game"))
+    implementation(libs.supabase.auth)
+    implementation(libs.androidx.lifecycle.viewmodelCompose)
+    implementation(libs.androidx.lifecycle.runtimeCompose)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
 
@@ -33,8 +37,8 @@ android {
         applicationId = "me.globalscore.app"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 7
-        versionName = "1.8.2"
+        versionCode = 8
+        versionName = "1.9"
     }
     packaging {
         resources {

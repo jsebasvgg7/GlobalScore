@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "leagues": [
+    {
+      "id": "spain",
+      "name": "Spain League",
+      "country": "España",
+      "mapAsset": "kopa_map_spain"
+    },
+    {
+      "id": "anglo",
+      "name": "Anglo League",
+      "country": "Inglaterra",
+      "mapAsset": "kopa_map_anglo"
+    },
+    {
+      "id": "germa",
+      "name": "Germa League",
+      "country": "Alemania",
+      "mapAsset": "kopa_map_germa"
+    },
+    {
+      "id": "calcio",
+      "name": "Calcio League",
+      "country": "Italia",
+      "mapAsset": "kopa_map_calcio"
+    },
+    {
+      "id": "jogo",
+      "name": "Jogo League",
+      "country": "Brasil",
+      "mapAsset": "kopa_map_jogo"
+    }
+  ]
+}

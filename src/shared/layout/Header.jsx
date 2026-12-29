@@ -1,7 +1,7 @@
 import { paths, isSectionActive } from '@/shared/routing/paths';
 import { PlusAvatar, PlusName } from '@/shared/ui/PlusProfileStyle';
 import React, { useState, useEffect } from "react";
-import { Trophy, LogOut, User2, Award, Shield, Bell, Home, BarChart3, Moon, Sun, Globe, NotebookPen, History, BookOpen, BadgeCheck } from "lucide-react";
+import { Trophy, LogOut, User2, Award, Shield, Bell, Home, BarChart3, Moon, Sun, Globe, NotebookPen, History, BookOpen, BadgeCheck, Gamepad2 } from "lucide-react";
 import { supabase } from '../services/supabase/client';
 import { useNavigate, useLocation } from "react-router-dom";
 import { useTheme } from "../../context/ThemeContext";
@@ -46,6 +46,7 @@ export default function Header({ currentUser, users = [], onProfileClick }) {
     { path: paths.plus, icon: BadgeCheck, label: "Plus" },
     { path: paths.notes, icon: NotebookPen, label: "Notas" },
     { path: paths.logbook, icon: BookOpen, label: "Libreta" },
+    { path: "/native/?section=juegos", icon: Gamepad2, label: "Juegos" },
     ...(currentUser?.is_admin ? [{ path: paths.admin, icon: Shield, label: "Admin" }] : []),
   ];
 
@@ -74,7 +75,7 @@ export default function Header({ currentUser, users = [], onProfileClick }) {
               key={path}
               className={`gs-nav-btn${isActive(path) ? " gs-nav-btn--active" : ""}`}
               data-index={String(index + 1).padStart(2, "0")}
-              onClick={() => navigate(path)}
+              onClick={() => label === "Juegos" ? window.location.assign(path) : navigate(path)}
               onMouseEnter={() => setTooltip(path)}
               onMouseLeave={() => setTooltip(null)}
               aria-label={label}

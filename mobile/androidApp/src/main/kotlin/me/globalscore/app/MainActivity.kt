@@ -27,6 +27,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             AppWithPushSettings(
                 support,
+                kopaEntry = { database, owner, host -> GlobalScoreKopa(database, owner, host) },
                 pushDestination = pushDestination.value,
                 onPushOpened = {
                     pushDestination.value = null

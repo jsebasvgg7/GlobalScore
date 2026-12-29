@@ -1,0 +1,740 @@
+{
+  "version": 1,
+  "teams": [
+    {
+      "id": "spain_real_madrid",
+      "leagueId": "spain",
+      "name": "Real Madrid",
+      "description": "Madrid · España",
+      "colors": [
+        "#FFFFFF"
+      ],
+      "crestPattern": "solid"
+    },
+    {
+      "id": "spain_fc_barcelona",
+      "leagueId": "spain",
+      "name": "FC Barcelona",
+      "description": "Barcelona · España",
+      "colors": [
+        "#164B9B",
+        "#8B193C"
+      ],
+      "crestPattern": "split_vertical"
+    },
+    {
+      "id": "spain_atletico_de_madrid",
+      "leagueId": "spain",
+      "name": "Atl. Madrid",
+      "description": "Madrid · España",
+      "colors": [
+        "#D71920",
+        "#FFFFFF"
+      ],
+      "crestPattern": "split_vertical"
+    },
+    {
+      "id": "spain_athletic_club",
+      "leagueId": "spain",
+      "name": "Athletic Club",
+      "description": "Bilbao · España",
+      "colors": [
+        "#D71920",
+        "#FFFFFF"
+      ],
+      "crestPattern": "split_vertical"
+    },
+    {
+      "id": "spain_real_betis",
+      "leagueId": "spain",
+      "name": "Real Betis",
+      "description": "Sevilla · España",
+      "colors": [
+        "#008B46",
+        "#FFFFFF"
+      ],
+      "crestPattern": "split_vertical"
+    },
+    {
+      "id": "spain_sevilla_fc",
+      "leagueId": "spain",
+      "name": "Sevilla FC",
+      "description": "Sevilla · España",
+      "colors": [
+        "#FFFFFF"
+      ],
+      "crestPattern": "solid"
+    },
+    {
+      "id": "spain_valencia_cf",
+      "leagueId": "spain",
+      "name": "Valencia",
+      "description": "Valencia · España",
+      "colors": [
+        "#FFFFFF"
+      ],
+      "crestPattern": "solid"
+    },
+    {
+      "id": "spain_villarreal_cf",
+      "leagueId": "spain",
+      "name": "Villarreal",
+      "description": "Villarreal · España",
+      "colors": [
+        "#F5D21F"
+      ],
+      "crestPattern": "solid"
+    },
+    {
+      "id": "spain_real_sociedad",
+      "leagueId": "spain",
+      "name": "R. Sociedad",
+      "description": "San Sebastián · España",
+      "colors": [
+        "#164B9B",
+        "#FFFFFF"
+      ],
+      "crestPattern": "split_vertical"
+    },
+    {
+      "id": "spain_celta_de_vigo",
+      "leagueId": "spain",
+      "name": "Celta",
+      "description": "Vigo · España",
+      "colors": [
+        "#79C8EC"
+      ],
+      "crestPattern": "solid"
+    },
+    {
+      "id": "spain_rcd_espanyol",
+      "leagueId": "spain",
+      "name": "RCD Espanyol",
+      "description": "Barcelona · España",
+      "colors": [
+        "#164B9B",
+        "#FFFFFF"
+      ],
+      "crestPattern": "split_vertical"
+    },
+    {
+      "id": "spain_osasuna",
+      "leagueId": "spain",
+      "name": "Osasuna",
+      "description": "Pamplona · España",
+      "colors": [
+        "#D71920"
+      ],
+      "crestPattern": "solid"
+    },
+    {
+      "id": "spain_rayo_vallecano",
+      "leagueId": "spain",
+      "name": "Rayo Valle",
+      "description": "Madrid · España",
+      "colors": [
+        "#FFFFFF",
+        "#D71920"
+      ],
+      "crestPattern": "split_vertical"
+    },
+    {
+      "id": "spain_deportivo_alaves",
+      "leagueId": "spain",
+      "name": "Alavés",
+      "description": "Vitoria-Gasteiz · España",
+      "colors": [
+        "#164B9B",
+        "#FFFFFF"
+      ],
+      "crestPattern": "split_vertical"
+    },
+    {
+      "id": "anglo_manchester_united",
+      "leagueId": "anglo",
+      "name": "Man. United",
+      "description": "Manchester · Inglaterra",
+      "colors": [
+        "#D71920"
+      ],
+      "crestPattern": "solid"
+    },
+    {
+      "id": "anglo_manchester_city",
+      "leagueId": "anglo",
+      "name": "Man. City",
+      "description": "Manchester · Inglaterra",
+      "colors": [
+        "#79C8EC"
+      ],
+      "crestPattern": "solid"
+    },
+    {
+      "id": "anglo_liverpool",
+      "leagueId": "anglo",
+      "name": "Liverpool",
+      "description": "Liverpool · Inglaterra",
+      "colors": [
+        "#D71920"
+      ],
+      "crestPattern": "solid"
+    },
+    {
+      "id": "anglo_arsenal",
+      "leagueId": "anglo",
+      "name": "Arsenal",
+      "description": "Londres · Inglaterra",
+      "colors": [
+        "#D71920",
+        "#FFFFFF"
+      ],
+      "crestPattern": "split_vertical"
+    },
+    {
+      "id": "anglo_chelsea",
+      "leagueId": "anglo",
+      "name": "Chelsea",
+      "description": "Londres · Inglaterra",
+      "colors": [
+        "#1558B0"
+      ],
+      "crestPattern": "solid"
+    },
+    {
+      "id": "anglo_tottenham_hotspur",
+      "leagueId": "anglo",
+      "name": "Tottenham",
+      "description": "Londres · Inglaterra",
+      "colors": [
+        "#FFFFFF"
+      ],
+      "crestPattern": "solid"
+    },
+    {
+      "id": "anglo_newcastle_united",
+      "leagueId": "anglo",
+      "name": "Newcastle",
+      "description": "Newcastle · Inglaterra",
+      "colors": [
+        "#161616",
+        "#FFFFFF"
+      ],
+      "crestPattern": "split_vertical"
+    },
+    {
+      "id": "anglo_aston_villa",
+      "leagueId": "anglo",
+      "name": "Aston Villa",
+      "description": "Birmingham · Inglaterra",
+      "colors": [
+        "#8B193C",
+        "#79C8EC"
+      ],
+      "crestPattern": "split_vertical"
+    },
+    {
+      "id": "anglo_everton",
+      "leagueId": "anglo",
+      "name": "Everton",
+      "description": "Liverpool · Inglaterra",
+      "colors": [
+        "#1558B0"
+      ],
+      "crestPattern": "solid"
+    },
+    {
+      "id": "anglo_brighton_hove_albion",
+      "leagueId": "anglo",
+      "name": "Brighton",
+      "description": "Brighton · Inglaterra",
+      "colors": [
+        "#164B9B",
+        "#FFFFFF"
+      ],
+      "crestPattern": "split_vertical"
+    },
+    {
+      "id": "anglo_crystal_palace",
+      "leagueId": "anglo",
+      "name": "Crystal Palace",
+      "description": "Londres · Inglaterra",
+      "colors": [
+        "#164B9B",
+        "#D71920"
+      ],
+      "crestPattern": "split_vertical"
+    },
+    {
+      "id": "anglo_nottingham_forest",
+      "leagueId": "anglo",
+      "name": "Nottingham F.",
+      "description": "Nottingham · Inglaterra",
+      "colors": [
+        "#D71920"
+      ],
+      "crestPattern": "solid"
+    },
+    {
+      "id": "anglo_fulham",
+      "leagueId": "anglo",
+      "name": "Fulham",
+      "description": "Londres · Inglaterra",
+      "colors": [
+        "#FFFFFF"
+      ],
+      "crestPattern": "solid"
+    },
+    {
+      "id": "anglo_leeds_united",
+      "leagueId": "anglo",
+      "name": "Leeds",
+      "description": "Leeds · Inglaterra",
+      "colors": [
+        "#FFFFFF"
+      ],
+      "crestPattern": "solid"
+    },
+    {
+      "id": "germa_bayern_munchen",
+      "leagueId": "germa",
+      "name": "Bayern München",
+      "description": "Múnich · Alemania",
+      "colors": [
+        "#D71920"
+      ],
+      "crestPattern": "solid"
+    },
+    {
+      "id": "germa_borussia_dortmund",
+      "leagueId": "germa",
+      "name": "B. Dortmund",
+      "description": "Dortmund · Alemania",
+      "colors": [
+        "#F5D21F",
+        "#161616"
+      ],
+      "crestPattern": "split_vertical"
+    },
+    {
+      "id": "germa_bayer_leverkusen",
+      "leagueId": "germa",
+      "name": "Bayer Leverkusen",
+      "description": "Leverkusen · Alemania",
+      "colors": [
+        "#161616",
+        "#D71920"
+      ],
+      "crestPattern": "split_vertical"
+    },
+    {
+      "id": "germa_rb_leipzig",
+      "leagueId": "germa",
+      "name": "RB Leipzig",
+      "description": "Leipzig · Alemania",
+      "colors": [
+        "#FFFFFF"
+      ],
+      "crestPattern": "solid"
+    },
+    {
+      "id": "germa_eintracht_frankfurt",
+      "leagueId": "germa",
+      "name": "Frankfurt",
+      "description": "Fráncfort · Alemania",
+      "colors": [
+        "#161616",
+        "#D71920"
+      ],
+      "crestPattern": "split_vertical"
+    },
+    {
+      "id": "germa_vfb_stuttgart",
+      "leagueId": "germa",
+      "name": "VfB Stuttgart",
+      "description": "Stuttgart · Alemania",
+      "colors": [
+        "#FFFFFF",
+        "#D71920"
+      ],
+      "crestPattern": "split_vertical"
+    },
+    {
+      "id": "germa_borussia_monchengladbach",
+      "leagueId": "germa",
+      "name": "B. Mönchengladbach",
+      "description": "Mönchengladbach · Alemania",
+      "colors": [
+        "#FFFFFF"
+      ],
+      "crestPattern": "solid"
+    },
+    {
+      "id": "germa_werder_bremen",
+      "leagueId": "germa",
+      "name": "Werder Bremen",
+      "description": "Bremen · Alemania",
+      "colors": [
+        "#008B46"
+      ],
+      "crestPattern": "solid"
+    },
+    {
+      "id": "germa_sc_freiburg",
+      "leagueId": "germa",
+      "name": "SC Freiburg",
+      "description": "Friburgo · Alemania",
+      "colors": [
+        "#D71920",
+        "#161616"
+      ],
+      "crestPattern": "split_vertical"
+    },
+    {
+      "id": "germa_vfl_wolfsburg",
+      "leagueId": "germa",
+      "name": "VfL Wolfsburg",
+      "description": "Wolfsburgo · Alemania",
+      "colors": [
+        "#65B32E"
+      ],
+      "crestPattern": "solid"
+    },
+    {
+      "id": "germa_mainz_05",
+      "leagueId": "germa",
+      "name": "Mainz 05",
+      "description": "Maguncia · Alemania",
+      "colors": [
+        "#D71920"
+      ],
+      "crestPattern": "solid"
+    },
+    {
+      "id": "germa_hamburger_sv",
+      "leagueId": "germa",
+      "name": "Hamburger SV",
+      "description": "Hamburgo · Alemania",
+      "colors": [
+        "#FFFFFF"
+      ],
+      "crestPattern": "solid"
+    },
+    {
+      "id": "germa_1_fc_koln",
+      "leagueId": "germa",
+      "name": "FC Köln",
+      "description": "Colonia · Alemania",
+      "colors": [
+        "#FFFFFF"
+      ],
+      "crestPattern": "solid"
+    },
+    {
+      "id": "germa_schalke_04",
+      "leagueId": "germa",
+      "name": "Schalke 04",
+      "description": "Gelsenkirchen · Alemania",
+      "colors": [
+        "#1558B0"
+      ],
+      "crestPattern": "solid"
+    },
+    {
+      "id": "calcio_juventus",
+      "leagueId": "calcio",
+      "name": "Juventus",
+      "description": "Turín · Italia",
+      "colors": [
+        "#FFFFFF",
+        "#161616"
+      ],
+      "crestPattern": "split_vertical"
+    },
+    {
+      "id": "calcio_inter",
+      "leagueId": "calcio",
+      "name": "Inter",
+      "description": "Milán · Italia",
+      "colors": [
+        "#164B9B",
+        "#161616"
+      ],
+      "crestPattern": "split_vertical"
+    },
+    {
+      "id": "calcio_ac_milan",
+      "leagueId": "calcio",
+      "name": "AC Milan",
+      "description": "Milán · Italia",
+      "colors": [
+        "#D71920",
+        "#161616"
+      ],
+      "crestPattern": "split_vertical"
+    },
+    {
+      "id": "calcio_napoli",
+      "leagueId": "calcio",
+      "name": "Napoli",
+      "description": "Nápoles · Italia",
+      "colors": [
+        "#79C8EC"
+      ],
+      "crestPattern": "solid"
+    },
+    {
+      "id": "calcio_roma",
+      "leagueId": "calcio",
+      "name": "AS Roma",
+      "description": "Roma · Italia",
+      "colors": [
+        "#8B193C"
+      ],
+      "crestPattern": "solid"
+    },
+    {
+      "id": "calcio_lazio",
+      "leagueId": "calcio",
+      "name": "Lazio",
+      "description": "Roma · Italia",
+      "colors": [
+        "#79C8EC"
+      ],
+      "crestPattern": "solid"
+    },
+    {
+      "id": "calcio_atalanta",
+      "leagueId": "calcio",
+      "name": "Atalanta",
+      "description": "Bérgamo · Italia",
+      "colors": [
+        "#164B9B",
+        "#161616"
+      ],
+      "crestPattern": "split_vertical"
+    },
+    {
+      "id": "calcio_fiorentina",
+      "leagueId": "calcio",
+      "name": "Fiorentina",
+      "description": "Florencia · Italia",
+      "colors": [
+        "#6C3494"
+      ],
+      "crestPattern": "solid"
+    },
+    {
+      "id": "calcio_bologna",
+      "leagueId": "calcio",
+      "name": "Bologna",
+      "description": "Bolonia · Italia",
+      "colors": [
+        "#D71920",
+        "#14254C"
+      ],
+      "crestPattern": "split_vertical"
+    },
+    {
+      "id": "calcio_torino",
+      "leagueId": "calcio",
+      "name": "Torino",
+      "description": "Turín · Italia",
+      "colors": [
+        "#8B193C"
+      ],
+      "crestPattern": "solid"
+    },
+    {
+      "id": "calcio_genoa",
+      "leagueId": "calcio",
+      "name": "Genoa",
+      "description": "Génova · Italia",
+      "colors": [
+        "#D71920",
+        "#14254C"
+      ],
+      "crestPattern": "split_vertical"
+    },
+    {
+      "id": "calcio_como",
+      "leagueId": "calcio",
+      "name": "Como 1907",
+      "description": "Como · Italia",
+      "colors": [
+        "#164B9B"
+      ],
+      "crestPattern": "solid"
+    },
+    {
+      "id": "calcio_parma",
+      "leagueId": "calcio",
+      "name": "Parma",
+      "description": "Parma · Italia",
+      "colors": [
+        "#FFFFFF",
+        "#161616"
+      ],
+      "crestPattern": "split_vertical"
+    },
+    {
+      "id": "calcio_udinese",
+      "leagueId": "calcio",
+      "name": "Udinese",
+      "description": "Údine · Italia",
+      "colors": [
+        "#FFFFFF",
+        "#161616"
+      ],
+      "crestPattern": "split_vertical"
+    },
+    {
+      "id": "jogo_flamengo",
+      "leagueId": "jogo",
+      "name": "Flamengo",
+      "description": "Río de Janeiro · Brasil",
+      "colors": [
+        "#D71920",
+        "#161616"
+      ],
+      "crestPattern": "split_vertical"
+    },
+    {
+      "id": "jogo_palmeiras",
+      "leagueId": "jogo",
+      "name": "Palmeiras",
+      "description": "São Paulo · Brasil",
+      "colors": [
+        "#008B46"
+      ],
+      "crestPattern": "solid"
+    },
+    {
+      "id": "jogo_corinthians",
+      "leagueId": "jogo",
+      "name": "Corinthians",
+      "description": "São Paulo · Brasil",
+      "colors": [
+        "#FFFFFF"
+      ],
+      "crestPattern": "solid"
+    },
+    {
+      "id": "jogo_sao_paulo",
+      "leagueId": "jogo",
+      "name": "São Paulo",
+      "description": "São Paulo · Brasil",
+      "colors": [
+        "#FFFFFF",
+        "#D71920"
+      ],
+      "crestPattern": "split_vertical"
+    },
+    {
+      "id": "jogo_santos",
+      "leagueId": "jogo",
+      "name": "Santos",
+      "description": "Santos · Brasil",
+      "colors": [
+        "#FFFFFF"
+      ],
+      "crestPattern": "solid"
+    },
+    {
+      "id": "jogo_fluminense",
+      "leagueId": "jogo",
+      "name": "Fluminense",
+      "description": "Río de Janeiro · Brasil",
+      "colors": [
+        "#8B193C",
+        "#008B46"
+      ],
+      "crestPattern": "split_vertical"
+    },
+    {
+      "id": "jogo_botafogo",
+      "leagueId": "jogo",
+      "name": "Botafogo",
+      "description": "Río de Janeiro · Brasil",
+      "colors": [
+        "#161616",
+        "#FFFFFF"
+      ],
+      "crestPattern": "split_vertical"
+    },
+    {
+      "id": "jogo_vasco_da_gama",
+      "leagueId": "jogo",
+      "name": "Vasco da Gama",
+      "description": "Río de Janeiro · Brasil",
+      "colors": [
+        "#161616",
+        "#FFFFFF"
+      ],
+      "crestPattern": "split_vertical"
+    },
+    {
+      "id": "jogo_gremio",
+      "leagueId": "jogo",
+      "name": "Grêmio",
+      "description": "Porto Alegre · Brasil",
+      "colors": [
+        "#79C8EC",
+        "#161616"
+      ],
+      "crestPattern": "split_vertical"
+    },
+    {
+      "id": "jogo_internacional",
+      "leagueId": "jogo",
+      "name": "Internacional",
+      "description": "Porto Alegre · Brasil",
+      "colors": [
+        "#D71920"
+      ],
+      "crestPattern": "solid"
+    },
+    {
+      "id": "jogo_atletico_mineiro",
+      "leagueId": "jogo",
+      "name": "Atlético Mineiro",
+      "description": "Belo Horizonte · Brasil",
+      "colors": [
+        "#161616",
+        "#FFFFFF"
+      ],
+      "crestPattern": "split_vertical"
+    },
+    {
+      "id": "jogo_cruzeiro",
+      "leagueId": "jogo",
+      "name": "Cruzeiro",
+      "description": "Belo Horizonte · Brasil",
+      "colors": [
+        "#164B9B"
+      ],
+      "crestPattern": "solid"
+    },
+    {
+      "id": "jogo_bahia",
+      "leagueId": "jogo",
+      "name": "Bahia",
+      "description": "Salvador · Brasil",
+      "colors": [
+        "#164B9B",
+        "#D71920"
+      ],
+      "crestPattern": "split_vertical"
+    },
+    {
+      "id": "jogo_athletico_paranaense",
+      "leagueId": "jogo",
+      "name": "A. Paranaense",
+      "description": "Curitiba · Brasil",
+      "colors": [
+        "#D71920",
+        "#161616"
+      ],
+      "crestPattern": "split_vertical"
+    }
+  ]
+}

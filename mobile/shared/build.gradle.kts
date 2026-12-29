@@ -115,6 +115,7 @@ kotlin {
             kotlin.srcDir(generateSupabaseConfig)
         }
         jsMain.dependencies {
+            implementation(project(":game"))
             implementation(libs.ktor.js)
         }
         iosMain.dependencies {
