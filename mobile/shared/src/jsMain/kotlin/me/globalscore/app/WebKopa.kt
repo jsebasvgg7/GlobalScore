@@ -17,8 +17,8 @@ import org.w3c.dom.events.Event
 
 @Composable
 internal fun WebKopa(database: SupabaseClient, owner: String, host: KopaHostActions) {
-    val controller: MatchController = viewModel(key = "kopa-match-$owner")
-    val cloud: CareerCloudController = viewModel(key = "kopa-cloud-$owner")
+    val controller: MatchController = viewModel(key = "kopa-match-$owner") { MatchController() }
+    val cloud: CareerCloudController = viewModel(key = "kopa-cloud-$owner") { CareerCloudController() }
     val workspace = remember { BrowserCareerWorkspace() }
     LaunchedEffect(database, owner) {
         if (!cloud.isConfigured) cloud.initialize(CareerCloudRepository(database, owner), workspace, controller)
